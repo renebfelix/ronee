@@ -31,15 +31,17 @@ export interface EventFormProps {
   initial: Omit<CalendarEvent, "id" | "createdAt" | "exceptions"> | null;
   /** Dia sugerido para um evento novo. */
   defaultDate: string;
+  /** Horário sugerido ("HH:MM") para um evento novo (clique na grade do dia/semana). */
+  defaultTime?: string;
   /** Edição de "só esta ocorrência": não dá para mudar a repetição. */
   lockRecurrence?: boolean;
   onClose: () => void;
   onSubmit: (data: EventInput) => Promise<void>;
 }
 
-export function EventForm({ title: modalTitle, initial, defaultDate, lockRecurrence, onClose, onSubmit }: EventFormProps) {
+export function EventForm({ title: modalTitle, initial, defaultDate, defaultTime, lockRecurrence, onClose, onSubmit }: EventFormProps) {
   const s = useCalendar();
-  const times = defaultTimes();
+  const times = defaultTime ? { start: defaultTime, end: addMinutesToTime(defaultTime, 60) } : defaultTimes();
 
   const [title, setTitle] = useState(initial?.title ?? "");
   const [allDay, setAllDay] = useState(initial?.allDay ?? false);

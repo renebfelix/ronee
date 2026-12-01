@@ -55,7 +55,29 @@ export function monthGrid(ym: string) {
   return Array.from({ length: 42 }, (_, i) => addDays(start, i));
 }
 
-export const WEEKDAYS_SHORT = ["Dom", "Seg", "Ter", "Qua", "Qui", "Sex", "Sáb"];
+/** Os 7 dias (domingo a sábado) da semana da data. */
+export function weekDays(date: string) {
+  const start = addDays(date, -weekday(date));
+  return Array.from({ length: 7 }, (_, i) => addDays(start, i));
+}
+
+/** "30 de nov. – 6 de dez. de 2026" (omite mês/ano repetidos). */
+export function weekLabel(date: string) {
+  const [first, , , , , , last] = weekDays(date);
+  const a = parseDate(first);
+  const b = parseDate(last);
+  const sameYear = a.getFullYear() === b.getFullYear();
+  const sameMonth = sameYear && a.getMonth() === b.getMonth();
+  const left = a.toLocaleDateString("pt-BR", {
+    day: "numeric",
+    ...(!sameMonth && { month: "short" }),
+    ...(!sameYear && { year: "numeric" }),
+  });
+  const right = b.toLocaleDateString("pt-BR", { day: "numeric", month: "short", year: "numeric" });
+  return `${left} – ${right}`;
+}
+
+export const WEEKDAYS_SHORT =["Dom", "Seg", "Ter", "Qua", "Qui", "Sex", "Sáb"];
 export const WEEKDAYS_MIN = ["D", "S", "T", "Q", "Q", "S", "S"];
 export const WEEKDAYS_LONG = ["domingo", "segunda", "terça", "quarta", "quinta", "sexta", "sábado"];
 

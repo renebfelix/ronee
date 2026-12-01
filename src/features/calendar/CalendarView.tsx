@@ -14,18 +14,22 @@ import { CalendarNotifications } from "./components/CalendarNotifications";
 import { EventDetails, ScopeModal } from "./components/EventDetails";
 import { EventForm, type EventFormProps } from "./components/EventForm";
 import { MonthGrid } from "./components/MonthGrid";
+import { TimeGrid } from "./components/TimeGrid";
 import { OccurrenceItem } from "./components/OccurrenceItem";
 import { compareOccurrences, groupByDay, normalize } from "./lib/calendar";
-import { addDays, addMonthsYm, longDateLabel, monthGrid, monthLabel, monthOf, today } from "./lib/dates";
+import { addDays, addMonthsYm, longDateLabel, monthGrid, monthLabel, monthOf, today, weekDays, weekLabel } from "./lib/dates";
 import { expandAll } from "./lib/recurrence";
 import { enableCalendarPush, loadCalendarPush, type CalendarPush } from "./lib/notifications";
 import { isValidDate } from "./lib/recurrence";
 import type { EditScope, Occurrence } from "./lib/types";
 import styles from "./components/Calendar.module.scss";
 
-type ViewMode = "month" | "list";
+type ViewMode = "day" | "week" | "month" | "list";
 
 type FormState = Omit<EventFormProps, "onClose" | "defaultDate"> | null;
+
+const VIEW_KEY = "calendar:view";
+const VIEWS: ViewMode[] = ["day", "week", "month", "list"];
 
 export function CalendarView() {
   const s = useCalendar();
@@ -38,7 +42,15 @@ export function CalendarView() {
   });
   const [ym, setYm] = useState(monthOf(initialDay));
   const [selected, setSelected] = useState(initialDay);
-  const [view, setView] = useState<ViewMode>("month");
+  // A última visualização escolhida fica salva neste aparelho.
+  const [view, setViewState] = useState<ViewMode>(() => {
+    const saved = localStorage.getItem(VIEW_KEY) as ViewMode | null;
+    return saved && VIEWS.includes(saved) ? saved : "month";
+  });
+  const setView = (v: ViewMode) => {
+    setViewState(v);
+    localStorage.setItem(VIEW_KEY, v);
+  };
   const [hidden, setHidden] = useState<string[]>([]);
   const [search, setSearch] = useState("");
 
@@ -95,6 +107,15 @@ export function CalendarView() {
     setYm(next);
     setSelected(monthOf(now) === next ? now : `${next}-01`);
   };
+  // Setas: avançam um dia, uma semana ou um mês conforme a visualização.
+  const go = (delta: number) => {
+    if (view === "day") selectDay(addDays(selected, delta));
+    else if (view === "week") selectDay(addDays(selected, delta * 7));
+    else goMonth(delta);
+  };
+  const navLabel = view === "day" ? longDateLabel(selected) : view === "week" ? weekLabel(selected) : monthLabel(ym);
+  const navPrev = view === "day" ? "Dia anterior" : view === "week" ? "Semana anterior" : "Mês anterior";
+  const navNext = view === "day" ? "Próximo dia" : view === "week" ? "Próxima semana" : "Próximo mês";
   const goToday = () => {
     setYm(monthOf(now));
     setSelected(now);
@@ -108,9 +129,9 @@ export function CalendarView() {
 
   // ───── Criação, edição e exclusão ─────
 
-  const newEvent = (day = selected) => {
-    setSelected(day);
-    setForm({ title: "Novo evento", initial: null, onSubmit: s.addEvent });
+  const newEvent = (day = selected, time?: string) => {
+    selectDay(day);
+    setForm({ title: "Novo evento", initial: null, defaultTime: time, onSubmit: s.addEvent });
   };
 
   const openEdit = (occ: Occurrence, scope: EditScope) => {
@@ -175,9 +196,9 @@ export function CalendarView() {
 
       <div className={styles.toolbar}>
         <div className={styles.monthNav}>
-          <IconButton icon={ChevronLeft} label="Mês anterior" size="sm" onClick={() => goMonth(-1)} />
-          <strong>{monthLabel(ym)}</strong>
-          <IconButton icon={ChevronRight} label="Próximo mês" size="sm" onClick={() => goMonth(1)} />
+          <IconButton icon={ChevronLeft} label={navPrev} size="sm" onClick={() => go(-1)} />
+          <strong>{navLabel}</strong>
+          <IconButton icon={ChevronRight} label={navNext} size="sm" onClick={() => go(1)} />
         </div>
         <Button variant="outline" size="sm" onClick={goToday}>
           Hoje
@@ -197,6 +218,8 @@ export function CalendarView() {
             onChange={setView}
             label="Visualização"
             options={[
+              { value: "day", label: "Dia" },
+              { value: "week", label: "Semana" },
               { value: "month", label: "Mês" },
               { value: "list", label: "Lista" },
             ]}
@@ -230,7 +253,16 @@ export function CalendarView() {
 
       <div className={styles.layout}>
         <Card padding="none" className={styles.main}>
-          {view === "month" ? (
+          {view === "day" || view === "week" ? (
+            <TimeGrid
+              days={view === "day" ? [selected] : weekDays(selected)}
+              byDay={byDay}
+              selected={selected}
+              onSelect={selectDay}
+              onCreate={newEvent}
+              onOpen={setDetails}
+            />
+          ) : view === "month" ? (
             <MonthGrid
               ym={ym}
               days={days}
