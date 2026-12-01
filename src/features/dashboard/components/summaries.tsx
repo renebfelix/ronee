@@ -20,8 +20,12 @@ import { useTravel } from "@/features/travel";
 import { PHASE_LABEL, tripDays, tripPhase, tripRangeLabel } from "@/features/travel/lib/travel";
 import { useNotes } from "@/features/notes";
 import { formatUpdated } from "@/features/notes/lib/notes";
-import { useMonthItems, useShopping } from "@/features/shopping";
-import { monthKey } from "@/features/shopping/lib/shopping";
+import { useShopping } from "@/features/shopping";
+import { findVariant, variantLabel } from "@/features/shopping/lib/shopping";
+import { slotKey, useNutrition } from "@/features/nutrition";
+import { MEAL_LABEL, MEAL_TYPES, compareMeals, formatMl, itemsLabel } from "@/features/nutrition/lib/nutrition";
+import { useSleep } from "@/features/sleep";
+import { HABIT_LABEL, formatDuration, lastDays, mean, nightStats, nightsBetween, shortDay, sleepDebt, timeOf } from "@/features/sleep/lib/sleep";
 import { CardLoading, Meter, MiniList, Stats } from "./ModuleCard";
 import styles from "../Dashboard.module.scss";
 
@@ -155,41 +159,29 @@ export function TravelSummary() {
 export function CalendarSummary() {
   const { events, categoriesById } = useCalendar();
   const today = calToday();
-  const weekEnd = addDays(today, 6);
 
   const upcoming = useMemo(
     () => expandAll(events, today, addDays(today, 30)).sort(compareOccurrences),
     [events, today],
   );
-  const todayCount = upcoming.filter((o) => o.startDate <= today && o.endDate >= today).length;
-  const weekCount = upcoming.filter((o) => o.startDate <= weekEnd).length;
 
   return (
-    <>
-      <Stats
-        items={[
-          { label: "Hoje", value: todayCount, tone: todayCount ? "info" : undefined },
-          { label: "Próximos 7 dias", value: weekCount },
-          { label: "Próximos 30 dias", value: upcoming.length },
-        ]}
-      />
-      <MiniList
-        title="Próximos compromissos"
-        empty="Nada agendado para os próximos 30 dias."
-        items={upcoming.slice(0, 5).map((o) => {
-          const day = o.startDate < today ? today : o.startDate;
-          return {
-            key: o.key,
-            title: o.event.title,
-            meta: timeLabel(o, day),
-            aside: day === today ? "Hoje" : day === addDays(today, 1) ? "Amanhã" : shortDateLabel(day),
-            tone: day === today ? "info" : undefined,
-            color: categoryOf(categoriesById, o.event.category).color,
-            href: "/agenda/calendario",
-          };
-        })}
-      />
-    </>
+    <MiniList
+      title="Próximos compromissos"
+      empty="Nada agendado para os próximos 30 dias."
+      items={upcoming.slice(0, 5).map((o) => {
+        const day = o.startDate < today ? today : o.startDate;
+        return {
+          key: o.key,
+          title: o.event.title,
+          meta: timeLabel(o, day),
+          aside: day === today ? "Hoje" : day === addDays(today, 1) ? "Amanhã" : shortDateLabel(day),
+          tone: day === today ? "info" : undefined,
+          color: categoryOf(categoriesById, o.event.category).color,
+          href: "/agenda/calendario",
+        };
+      })}
+    />
   );
 }
 
@@ -197,41 +189,27 @@ export function CalendarSummary() {
 
 export function TasksSummary() {
   const { tasks, categoriesById } = useTasks();
-  const today = todayStr();
   const pending = tasks.filter((t) => !t.done);
-  const overdue = pending.filter((t) => t.dueDate && t.dueDate < today).length;
-  const dueToday = pending.filter((t) => t.dueDate === today).length;
-  const done = tasks.length - pending.length;
 
   return (
-    <>
-      <Stats
-        items={[
-          { label: "Pendentes", value: pending.length },
-          { label: "Atrasadas", value: overdue, tone: overdue ? "danger" : undefined },
-          { label: "Para hoje", value: dueToday, tone: dueToday ? "warning" : undefined },
-          { label: "Concluídas", value: done, tone: "success" },
-        ]}
-      />
-      <MiniList
-        title="Próximas tarefas"
-        empty="Nenhuma tarefa pendente. 🎉"
-        items={sortTasks(pending, "due")
-          .slice(0, 5)
-          .map((t) => {
-            const due = t.dueDate ? formatDue(t.dueDate) : null;
-            return {
-              key: t.id,
-              title: t.title,
-              meta: categoriesById[t.category]?.name ?? "Sem categoria",
-              aside: due ? (due.overdue ? `Atrasada · ${due.label}` : due.label) : "Sem prazo",
-              tone: due?.overdue ? "danger" : due?.label === "Hoje" ? "warning" : undefined,
-              color: categoriesById[t.category]?.color,
-              href: "/tarefas/lista",
-            };
-          })}
-      />
-    </>
+    <MiniList
+      title="Próximas tarefas"
+      empty="Nenhuma tarefa pendente. 🎉"
+      items={sortTasks(pending, "due")
+        .slice(0, 5)
+        .map((t) => {
+          const due = t.dueDate ? formatDue(t.dueDate) : null;
+          return {
+            key: t.id,
+            title: t.title,
+            meta: categoriesById[t.category]?.name ?? "Sem categoria",
+            aside: due ? (due.overdue ? `Atrasada · ${due.label}` : due.label) : "Sem prazo",
+            tone: due?.overdue ? "danger" : due?.label === "Hoje" ? "warning" : undefined,
+            color: categoriesById[t.category]?.color,
+            href: "/tarefas/lista",
+          };
+        })}
+    />
   );
 }
 
@@ -270,36 +248,140 @@ export function NotesSummary() {
 /* ───────────── Lista de compras ───────────── */
 
 export function ShoppingSummary() {
-  const { purchases } = useShopping();
-  const ym = monthKey();
-  const items = useMonthItems(ym);
-  const monthPurchases = purchases.filter((p) => p.month === ym);
-
-  if (!items) return <CardLoading label="Carregando lista do mês" />;
+  const shop = useShopping();
+  const items = shop.listItems;
   const checked = items.filter((i) => i.checked).length;
+  const productById = new Map(shop.products.map((p) => [p.id, p]));
+
+  // O que ainda falta comprar (fora do carrinho), agrupado por categoria e em ordem alfabética.
+  const toBuy = items
+    .filter((i) => !i.checked)
+    .map((i) => {
+      const product = i.temp ? undefined : productById.get(i.id);
+      const variant = product ? findVariant(product, i.variantId) : undefined;
+      const qty = i.quantity ?? 1;
+      const unit = product?.unit ?? i.unit ?? "unidade";
+      return {
+        id: i.id,
+        name: product?.name ?? i.name ?? "Item removido",
+        group: i.temp ? "Avulso" : shop.categoryName(product?.categoryId),
+        variant: variant ? variantLabel(variant) : "",
+        qty: `${qty.toLocaleString("pt-BR")} ${unit}`,
+      };
+    })
+    .sort((x, y) => x.group.localeCompare(y.group, "pt-BR") || x.name.localeCompare(y.name, "pt-BR"));
+  const LIMIT = 8;
+
+  return (
+    <>
+      {items.length > 0 && (
+        <Meter label="Progresso da lista" value={checked} max={items.length} hint={`${checked} de ${items.length}`} />
+      )}
+      <MiniList
+        title={toBuy.length > LIMIT ? `Produtos a comprar · mostrando ${LIMIT} de ${toBuy.length}` : "Produtos a comprar"}
+        empty={items.length ? "Tudo comprado! Nada pendente na lista." : "A lista de compras está vazia."}
+        items={[
+          ...toBuy.slice(0, LIMIT).map((i) => ({
+            key: i.id,
+            title: i.name,
+            meta: [i.group, i.variant].filter(Boolean).join(" · "),
+            aside: i.qty,
+            href: "/compras/lista",
+          })),
+          ...(toBuy.length > LIMIT
+            ? [{ key: "__more", title: `+ ${plural(toBuy.length - LIMIT, "outro produto", "outros produtos")}`, meta: "Abrir a lista", href: "/compras/lista" }]
+            : []),
+        ]}
+      />
+    </>
+  );
+}
+
+/* ───────────── Alimentação ───────────── */
+
+export function NutritionSummary() {
+  const n = useNutrition();
+  const date = calToday();
+  const meals = [...(n.mealsByDate[date] ?? [])].sort(compareMeals);
+  const water = n.waterByDate[date]?.ml ?? 0;
+  const goal = n.settings.waterGoalMl;
+  const planned = MEAL_TYPES.flatMap((t) =>
+    (n.menuBySlot[slotKey(date, t)] ?? [])
+      .filter((e) => n.recipesById[e.recipeId] && !meals.some((m) => m.recipeId === e.recipeId && m.type === t))
+      .map((e) => ({ e, t })),
+  );
 
   return (
     <>
       <Stats
         items={[
-          { label: "Itens na lista do mês", value: items.length },
-          { label: "No carrinho", value: checked, tone: checked ? "success" : undefined },
-          { label: "Gasto no mês", value: brl(sum(monthPurchases.map((p) => p.total))) },
+          { label: "Água hoje", value: `${formatMl(water)} / ${formatMl(goal)}`, tone: water >= goal ? "success" : undefined },
+          { label: "Refeições hoje", value: meals.length },
+          { label: "Pratos planejados", value: planned.length },
         ]}
       />
-      {items.length > 0 && (
-        <Meter label="Progresso da lista" value={checked} max={items.length} hint={`${checked} de ${items.length}`} />
-      )}
       <MiniList
-        title="Últimas compras"
-        empty="Nenhuma compra finalizada ainda."
-        items={purchases.slice(0, 3).map((p) => ({
-          key: p.id,
-          title: p.store,
-          meta: `${dateBR(p.date)} · ${plural(p.items.length, "item", "itens")}`,
-          aside: brl(p.total),
-          href: "/compras/historico",
-        }))}
+        title="Hoje"
+        empty="Nenhuma refeição registrada nem planejada para hoje."
+        items={[
+          ...meals.slice(0, 4).map((m) => ({
+            key: m.id,
+            title: itemsLabel(m),
+            meta: MEAL_LABEL[m.type],
+            aside: m.time,
+            href: "/alimentacao/diario",
+          })),
+          ...planned.slice(0, Math.max(0, 4 - meals.length)).map(({ e, t }) => ({
+            key: e.id,
+            title: n.recipesById[e.recipeId].name,
+            meta: `${MEAL_LABEL[t]} · no cardápio`,
+            aside: "planejado",
+            href: "/alimentacao/cardapio",
+          })),
+        ]}
+      />
+    </>
+  );
+}
+
+/* ───────────── Sono ───────────── */
+
+export function SleepSummary() {
+  const s = useSleep();
+  const goal = s.settings.goalHours * 60;
+  const [start, end] = lastDays(7);
+  const week = nightsBetween(s.nights, start, end);
+  const last = s.nights[0];
+  const lastAsleep = last ? nightStats(last).asleep : null;
+  const avg = week.length ? mean(week.map((n) => nightStats(n).asleep)) : null;
+
+  return (
+    <>
+      <Stats
+        items={[
+          {
+            label: s.bedSince ? `Dormindo desde ${timeOf(s.bedSince)}` : "Última noite",
+            value: lastAsleep !== null ? formatDuration(lastAsleep) : "–",
+            tone: lastAsleep === null ? undefined : lastAsleep >= goal ? "success" : "warning",
+          },
+          { label: "Média em 7 dias", value: avg !== null ? formatDuration(avg) : "–", tone: avg === null ? undefined : avg >= goal ? "success" : "warning" },
+          { label: "Débito em 7 dias", value: week.length ? formatDuration(sleepDebt(week, s.settings.goalHours)) : "–" },
+        ]}
+      />
+      <MiniList
+        title="Últimas noites"
+        empty="Nenhuma noite registrada ainda."
+        items={s.nights.slice(0, 4).map((n) => {
+          const st = nightStats(n);
+          return {
+            key: n.id,
+            title: `${timeOf(n.bedTime)} → ${timeOf(n.wakeTime)} · ${"★".repeat(n.quality)}`,
+            meta: [shortDay(n.id), ...n.tags.slice(0, 2).map((t) => HABIT_LABEL[t] ?? t)].join(" · "),
+            aside: formatDuration(st.asleep),
+            tone: st.asleep >= goal ? "success" : "warning",
+            href: "/saude/sono",
+          };
+        })}
       />
     </>
   );

@@ -60,7 +60,7 @@ export function ImportView() {
       <PageHeader
         icon={DatabaseZap}
         title="Importar do Store Leest"
-        description="Copia categorias, produtos (com fotos e marcas), listas mensais, compras e histórico de preços."
+        description="Copia categorias, produtos (com fotos e marcas), a lista de compras, compras e histórico de preços."
       />
 
       {!isStoreLeestConfigured ? (
@@ -122,7 +122,7 @@ export function ImportView() {
                 </Alert>
                 <div className={styles.toolbar} style={{ marginBottom: 0 }}>
                   <Button icon={CircleCheck} onClick={() => router.push("/compras/lista")}>
-                    Abrir a lista do mês
+                    Abrir a lista
                   </Button>
                 </div>
               </>

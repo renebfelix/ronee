@@ -1,6 +1,6 @@
 "use client";
 
-import { createContext, useCallback, useContext, useEffect, useMemo, useState, type ReactNode } from "react";
+import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import {
   addDoc,
   collection,
@@ -14,29 +14,32 @@ import {
   updateDoc,
   where,
   writeBatch,
+  type DocumentData,
   type DocumentReference,
 } from "firebase/firestore";
 import { useAuth } from "@/components/providers";
 import { Alert, Spinner } from "@/components/ui";
 import { getDb } from "@/lib/firebase";
 import { monthKey, monthShortLabel, shiftMonth, sortByName } from "../lib/shopping";
-import type { MonthItem, PricePoint, PriceRecord, Product, Purchase, PurchaseItem, ShoppingCategory } from "../lib/types";
+import type { ListItem, PricePoint, PriceRecord, Product, Purchase, PurchaseItem, ShoppingCategory } from "../lib/types";
 
 /**
  * Dados em `users/{uid}/modules/shopping/...`:
  * - `categories/{id}` → { name }
  * - `products/{id}` → { name, unit, categoryId, imageUrl, variants[] }
- * - `lists/{YYYY-MM}/items/{productId}` → { checked, price, priceType, quantity, variantId } (ou item avulso)
+ * - `list/{productId}` → { checked, price, priceType, quantity, variantId } (ou item avulso): a lista
+ *   de compras é uma só, sem mês. O mês só existe na compra finalizada (tirado da data da compra).
  * - `purchases/{id}` → { store, date, month, total, items[] } (compra finalizada)
+ * - `lists/{YYYY-MM}/items/{id}` → formato antigo (uma lista por mês). Só é lido para migrar os itens
+ *   para `list` (uma vez, marcado por `listMigrated` no documento do módulo) e para o histórico de preços.
  * - `priceRecords/{id}` → { productId, purchaseId, store, date, price, ... } (preço por mercado/data)
  */
-type Col = "categories" | "products" | "purchases" | "priceRecords";
-const COLS: Col[] = ["categories", "products", "purchases", "priceRecords"];
+type Col = "categories" | "products" | "purchases" | "priceRecords" | "list";
+const COLS: Col[] = ["categories", "products", "purchases", "priceRecords", "list"];
 
 export type SaveProductInput = Omit<Product, "id"> & { id?: string };
 
 export interface FinishPurchaseInput {
-  month: string;
   store: string;
   date: string;
   bought: PurchaseItem[];
@@ -54,6 +57,8 @@ export interface ShoppingData {
   priceRecords: PriceRecord[];
   /** Último preço pago por produto. */
   lastPrice: Map<string, number>;
+  /** Itens da lista de compras (lista única). */
+  listItems: ListItem[];
   /** Mercados já usados (para sugerir ao finalizar). */
   stores: string[];
   categoryName: (id?: string) => string;
@@ -65,17 +70,15 @@ export interface ShoppingData {
   saveProduct: (input: SaveProductInput) => Promise<string>;
   removeProduct: (id: string) => Promise<void>;
 
-  setMonthItem: (month: string, id: string, data: Partial<Omit<MonthItem, "id">>) => Promise<void>;
-  removeMonthItem: (month: string, id: string) => Promise<void>;
-  addTempItem: (month: string, data: { name: string; unit: string; quantity: number }) => Promise<void>;
+  setListItem: (id: string, data: Partial<Omit<ListItem, "id">>) => Promise<void>;
+  removeListItem: (id: string) => Promise<void>;
+  addTempItem: (data: { name: string; unit: string; quantity: number }) => Promise<void>;
   /** Preços registrados nas listas dos últimos meses (antes de existir o histórico por mercado). */
   getPriceHistory: (productId: string, months?: number) => Promise<PricePoint[]>;
 
   finishPurchase: (input: FinishPurchaseInput) => Promise<string>;
   removePurchase: (id: string) => Promise<void>;
 
-  /** Assinatura em tempo real dos itens de uma lista mensal. */
-  subscribeMonth: (month: string, onItems: (items: MonthItem[]) => void, onError: () => void) => () => void;
 }
 
 const ShoppingContext = createContext<ShoppingData | null>(null);
@@ -85,8 +88,9 @@ interface Raw {
   products: Product[];
   purchases: Purchase[];
   priceRecords: PriceRecord[];
+  list: ListItem[];
 }
-const EMPTY: Raw = { categories: [], products: [], purchases: [], priceRecords: [] };
+const EMPTY: Raw = { categories: [], products: [], purchases: [], priceRecords: [], list: [] };
 
 /** Dados da Lista de compras em tempo real. Envolve todas as rotas em /compras. */
 export function ShoppingDataProvider({ children }: { children: ReactNode }) {
@@ -115,26 +119,40 @@ export function ShoppingDataProvider({ children }: { children: ReactNode }) {
     return () => unsubs.forEach((u) => u());
   }, [col]);
 
+  // Migração única do formato antigo (uma lista por mês) para a lista única: junta os itens não
+  // comprados do mês anterior, do atual e do seguinte (o mais recente vence) e marca o módulo.
+  const [migrated, setMigrated] = useState(false);
+  const migrating = useRef(false);
+  useEffect(() => {
+    if (migrating.current) return;
+    migrating.current = true;
+    (async () => {
+      const mod = await getDoc(moduleDoc());
+      if (mod.data()?.listMigrated) return;
+      const now = monthKey();
+      const months = [shiftMonth(now, -1), now, shiftMonth(now, 1)];
+      const snaps = await Promise.all(months.map((m) => getDocs(col("lists", m, "items"))));
+      const merged = new Map<string, DocumentData>();
+      snaps.forEach((snap) => snap.docs.forEach((d) => merged.set(d.id, d.data())));
+      const batch = writeBatch(getDb());
+      merged.forEach((data, id) => batch.set(ref("list", id), data, { merge: true }));
+      batch.set(moduleDoc(), { listMigrated: true }, { merge: true });
+      await batch.commit();
+    })()
+      .catch(() => undefined) // sem a migração, a lista só começa vazia; tenta de novo na próxima visita
+      .finally(() => setMigrated(true));
+  }, [moduleDoc, col, ref]);
+
   const categories = useMemo(() => sortByName(raw.categories), [raw.categories]);
   const products = useMemo(() => sortByName(raw.products), [raw.products]);
   const purchases = useMemo(() => [...raw.purchases].sort((a, b) => b.date.localeCompare(a.date)), [raw.purchases]);
   const priceRecords = useMemo(() => [...raw.priceRecords].sort((a, b) => a.date.localeCompare(b.date)), [raw.priceRecords]);
   // Registros ordenados por data: o último preço sobrescreve.
   const lastPrice = useMemo(() => new Map(priceRecords.map((r) => [r.productId, r.price])), [priceRecords]);
+  const listItems = raw.list;
   const stores = useMemo(
     () => [...new Set(purchases.map((p) => p.store))].sort((a, b) => a.localeCompare(b, "pt-BR")),
     [purchases],
-  );
-
-  // Identidade estável: as telas assinam a lista do mês sem reassinar a cada mudança de dados.
-  const subscribeMonth = useCallback<ShoppingData["subscribeMonth"]>(
-    (month, onItems, onError) =>
-      onSnapshot(
-        col("lists", month, "items"),
-        (snap) => onItems(snap.docs.map((d) => ({ ...(d.data() as Omit<MonthItem, "id">), id: d.id }))),
-        onError,
-      ),
-    [col],
   );
 
   const getPriceHistory = useCallback<ShoppingData["getPriceHistory"]>(
@@ -157,6 +175,7 @@ export function ShoppingDataProvider({ children }: { children: ReactNode }) {
       purchases,
       priceRecords,
       lastPrice,
+      listItems,
       stores,
       categoryName: (id) => categories.find((c) => c.id === id)?.name ?? "Sem categoria",
 
@@ -173,19 +192,19 @@ export function ShoppingDataProvider({ children }: { children: ReactNode }) {
       },
       removeProduct: (id) => deleteDoc(ref("products", id)),
 
-      setMonthItem: (month, id, data) => setDoc(ref("lists", month, "items", id), data, { merge: true }),
-      removeMonthItem: (month, id) => deleteDoc(ref("lists", month, "items", id)),
-      addTempItem: async (month, data) => {
-        await addDoc(col("lists", month, "items"), { ...data, temp: true, checked: false });
+      setListItem: (id, data) => setDoc(ref("list", id), data, { merge: true }),
+      removeListItem: (id) => deleteDoc(ref("list", id)),
+      addTempItem: async (data) => {
+        await addDoc(col("list"), { ...data, temp: true, checked: false });
       },
       getPriceHistory,
 
-      // Salva a compra no histórico e tira da lista do mês o que foi comprado.
-      finishPurchase: async ({ month, store, date, bought, pendingIds, keepPending }) => {
+      // Salva a compra no histórico (o mês vem da data da compra) e tira da lista o que foi comprado.
+      finishPurchase: async ({ store, date, bought, pendingIds, keepPending }) => {
         const batch = writeBatch(getDb());
         const purchaseRef = doc(col("purchases"));
         batch.set(purchaseRef, {
-          month,
+          month: date.slice(0, 7),
           store,
           date,
           total: bought.reduce((s, i) => s + (i.price ?? 0) * i.quantity, 0),
@@ -205,9 +224,9 @@ export function ShoppingDataProvider({ children }: { children: ReactNode }) {
               ...(i.variant && { variant: i.variant }),
             });
           }
-          batch.delete(ref("lists", month, "items", i.productId));
+          batch.delete(ref("list", i.productId));
         });
-        if (!keepPending) pendingIds.forEach((id) => batch.delete(ref("lists", month, "items", id)));
+        if (!keepPending) pendingIds.forEach((id) => batch.delete(ref("list", id)));
         await batch.commit();
         return purchaseRef.id;
       },
@@ -218,10 +237,8 @@ export function ShoppingDataProvider({ children }: { children: ReactNode }) {
         batch.delete(ref("purchases", id));
         await batch.commit();
       },
-
-      subscribeMonth,
     }),
-    [categories, products, purchases, priceRecords, lastPrice, stores, col, ref, subscribeMonth, getPriceHistory],
+    [categories, products, purchases, priceRecords, lastPrice, listItems, stores, col, ref, getPriceHistory],
   );
 
   if (error) {
@@ -231,7 +248,7 @@ export function ShoppingDataProvider({ children }: { children: ReactNode }) {
       </Alert>
     );
   }
-  if (COLS.some((c) => !ready[c])) {
+  if (!migrated || COLS.some((c) => !ready[c])) {
     return (
       <div style={{ display: "flex", justifyContent: "center", padding: "4rem 0", color: "var(--color-primary)" }}>
         <Spinner label="Carregando lista de compras" />
@@ -246,20 +263,4 @@ export function useShopping(): ShoppingData {
   const ctx = useContext(ShoppingContext);
   if (!ctx) throw new Error("useShopping precisa ser usado dentro de <ShoppingDataProvider>.");
   return ctx;
-}
-
-/** Itens de uma lista mensal em tempo real (`null` enquanto carrega). */
-export function useMonthItems(month: string): MonthItem[] | null {
-  const { subscribeMonth } = useShopping();
-  const [state, setState] = useState<{ month: string; items: MonthItem[] } | null>(null);
-  useEffect(
-    () =>
-      subscribeMonth(
-        month,
-        (items) => setState({ month, items }),
-        () => setState({ month, items: [] }),
-      ),
-    [month, subscribeMonth],
-  );
-  return state?.month === month ? state.items : null;
 }

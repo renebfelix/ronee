@@ -8,7 +8,8 @@ import { monthKey, shiftMonth } from "./shopping";
  * Importação única dos dados do app Store Leest (outro projeto Firebase) para a Lista de compras.
  *
  * Origem  (store-leest): users/{uid}/categories | products | purchases | priceRecords | lists/{YYYY-MM}/items
- * Destino (ronee):       users/{uid}/modules/shopping/... (mesma estrutura)
+ * Destino (ronee):       users/{uid}/modules/shopping/... (mesma estrutura; os itens das listas do mês
+ *                        anterior, atual e seguinte também vão para a lista única `list`)
  *
  * Os ids são mantidos, então rodar de novo sobrescreve em vez de duplicar, e as referências
  * entre produtos, listas, compras e preços continuam valendo. As fotos (URLs do ImgBB) são as mesmas.
@@ -93,6 +94,11 @@ export async function writeToRonee(uid: string, snap: StoreLeestSnapshot, onProg
     ...COLS.flatMap((c) => snap.cols[c].map((r) => ({ path: `${c}/${r.id}`, data: r.data }))),
     ...Object.entries(snap.lists).flatMap(([m, items]) => items.map((r) => ({ path: `lists/${m}/items/${r.id}`, data: r.data }))),
   ];
+  // A lista de compras do Ronee é uma só: junta os meses recentes (o mais recente vence).
+  const now = monthKey();
+  const recent = new Map<string, DocumentData>();
+  [shiftMonth(now, -1), now, shiftMonth(now, 1)].forEach((m) => (snap.lists[m] ?? []).forEach((r) => recent.set(r.id, r.data)));
+  recent.forEach((data, id) => ops.push({ path: `list/${id}`, data }));
 
   const CHUNK = 400; // limite do Firestore: 500 operações por lote
   for (let i = 0; i < ops.length; i += CHUNK) {

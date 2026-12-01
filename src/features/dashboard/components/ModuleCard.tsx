@@ -2,13 +2,19 @@
 
 import type { HTMLAttributes, ReactNode } from "react";
 import Link from "next/link";
-import { ArrowRight } from "lucide-react";
+import { ArrowRight, BedDouble } from "lucide-react";
 import { Card, Spinner } from "@/components/ui";
 import { NAVIGATION, getNavItemTarget, type NavItem } from "@/config/navigation";
 import { cn } from "@/lib/utils/cn";
 import styles from "../Dashboard.module.scss";
 
+/** Cards que não são um módulo do menu: título e ícone próprios, abrindo uma página do módulo. */
+const EXTRA_CARDS: Record<string, NavItem> = {
+  bedtime: { id: "bedtime", label: "Hora de dormir", href: "/saude/sono", icon: BedDouble, accent: "primary" },
+};
+
 function navItem(id: string): NavItem {
+  if (EXTRA_CARDS[id]) return EXTRA_CARDS[id];
   for (const section of NAVIGATION) {
     const found = section.items.find((i) => i.id === id);
     if (found) return found;

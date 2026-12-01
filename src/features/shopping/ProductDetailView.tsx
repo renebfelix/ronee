@@ -182,7 +182,7 @@ export function ProductDetailView() {
         <EmptyState
           icon={ChartNoAxesColumn}
           title="Sem preços registrados"
-          description="Os preços aparecem quando você finaliza uma compra na lista do mês."
+          description="Os preços aparecem quando você finaliza uma compra na lista."
         />
       )}
 

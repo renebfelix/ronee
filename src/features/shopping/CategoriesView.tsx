@@ -42,7 +42,7 @@ export function ShoppingCategoriesView() {
       newLabel="Nova categoria"
       emptyIcon={Tags}
       emptyTitle="Nenhuma categoria"
-      emptyText="Crie categorias (ex.: Mercearia, Limpeza, Hortifrúti) para organizar seus produtos e a lista do mês."
+      emptyText="Crie categorias (ex.: Mercearia, Limpeza, Hortifrúti) para organizar seus produtos e a lista de compras."
       items={s.categories}
       toRow={(c) => {
         const n = count(c.id);

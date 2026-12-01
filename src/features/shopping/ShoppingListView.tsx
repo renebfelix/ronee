@@ -16,24 +16,21 @@ import {
   X,
 } from "lucide-react";
 import { PageHeader } from "@/components/layout";
-import { Badge, Button, Card, EmptyState, IconButton, Modal, Spinner } from "@/components/ui";
+import { Badge, Button, Card, EmptyState, IconButton, Modal } from "@/components/ui";
 import { getNavSubItem } from "@/config/navigation";
 import { cn } from "@/lib/utils/cn";
-import { ErrorText, Field, FieldGroup, MonthPicker, Segmented, ui } from "@/features/finance/components/kit";
+import { ErrorText, Field, FieldGroup, Segmented, ui } from "@/features/finance/components/kit";
 import { brl } from "@/features/finance/lib/format";
-import { useMonthItems, useShopping } from "./data/ShoppingDataProvider";
-import { findVariant, matches, monthKey, PRICE_TYPES, shiftMonth, TEMP_GROUP, todayKey, UNITS, variantLabel } from "./lib/shopping";
-import type { MonthItem, PriceType, Product, PurchaseItem } from "./lib/types";
+import { useShopping } from "./data/ShoppingDataProvider";
+import { findVariant, matches, PRICE_TYPES, TEMP_GROUP, todayKey, UNITS, variantLabel } from "./lib/shopping";
+import type { ListItem, PriceType, Product, PurchaseItem } from "./lib/types";
 import { ProductThumb, SearchInput, VariantSelect } from "./components/parts";
 import styles from "./components/Shopping.module.scss";
 
 export function ShoppingListView() {
   const s = useShopping();
   const { label, icon } = getNavSubItem("shopping-list");
-  const [month, setMonth] = useState(monthKey());
-  const loaded = useMonthItems(month);
-  const prev = useMonthItems(shiftMonth(month, -1)) ?? [];
-  const items = loaded ?? [];
+  const items = s.listItems;
   const [adding, setAdding] = useState(false);
   const [addingTemp, setAddingTemp] = useState(false);
   // `inCart` = valor inicial do "foi para o carrinho?".
@@ -61,20 +58,19 @@ export function ShoppingListView() {
 
   const total = items.filter((i) => i.checked).reduce((sum, i) => sum + (i.price ?? 0) * (i.quantity ?? 1), 0);
   const expected = items.reduce((sum, i) => {
-    const old = prev.find((x) => x.id === i.id);
     // Item avulso não tem histórico: usa o preço informado nele.
-    const price = i.temp ? (i.price ?? 0) : (s.lastPrice.get(i.id) ?? old?.price ?? 0);
-    return sum + price * (i.quantity ?? old?.quantity ?? 1);
+    const price = i.temp ? (i.price ?? 0) : (s.lastPrice.get(i.id) ?? i.price ?? 0);
+    return sum + price * (i.quantity ?? 1);
   }, 0);
   const inCart = inList.filter((p) => itemOf(p.id)?.checked);
 
   const add = (p: Product, quantity: number, variantId: string | null) =>
-    s.setMonthItem(month, p.id, { checked: false, quantity, variantId });
+    s.setListItem(p.id, { checked: false, quantity, variantId });
 
   const toggle = async (p: Product) => {
     const it = itemOf(p.id)!;
     if (!it.checked && it.price == null) return setPricing({ product: p, inCart: true }); // pede o preço ao marcar
-    await s.setMonthItem(month, p.id, { checked: !it.checked });
+    await s.setListItem(p.id, { checked: !it.checked });
   };
 
   return (
@@ -82,8 +78,7 @@ export function ShoppingListView() {
       <PageHeader
         icon={icon}
         title={label}
-        description="Monte a lista do mês, marque o que foi para o carrinho e acompanhe o total."
-        actions={<MonthPicker value={month} onChange={setMonth} />}
+        description="Monte sua lista, marque o que foi para o carrinho e finalize: a compra vai para o histórico no mês da data informada."
       />
 
       <div className={styles.toolbar}>
@@ -95,15 +90,11 @@ export function ShoppingListView() {
         </Button>
       </div>
 
-      {loaded === null ? (
-        <div className={styles.center}>
-          <Spinner label="Carregando lista do mês" />
-        </div>
-      ) : inList.length === 0 ? (
+      {inList.length === 0 ? (
         <EmptyState
           icon={ShoppingBasket}
           title="Lista vazia"
-          description="Nenhum item neste mês. Adicione produtos cadastrados ou um item avulso."
+          description="Nenhum item na lista. Adicione produtos cadastrados ou um item avulso."
         />
       ) : (
         <>
@@ -170,7 +161,7 @@ export function ShoppingListView() {
                             label={`Preço e quantidade de ${p.name}`}
                             onClick={() => setPricing({ product: p, inCart: !!it.checked })}
                           />
-                          <IconButton icon={X} size="sm" label={`Remover ${p.name} da lista`} onClick={() => s.removeMonthItem(month, p.id)} />
+                          <IconButton icon={X} size="sm" label={`Remover ${p.name} da lista`} onClick={() => s.removeListItem(p.id)} />
                         </div>
                       </li>
                     );
@@ -227,7 +218,6 @@ export function ShoppingListView() {
           onClose={() => setFinishing(false)}
           onConfirm={async ({ store, date, bought, keepPending }) => {
             await s.finishPurchase({
-              month,
               store,
               date,
               bought,
@@ -245,7 +235,7 @@ export function ShoppingListView() {
         <TempItemModal
           onClose={() => setAddingTemp(false)}
           onSave={async (data) => {
-            await s.addTempItem(month, data);
+            await s.addTempItem(data);
             setAddingTemp(false);
           }}
         />
@@ -258,7 +248,7 @@ export function ShoppingListView() {
           initialInCart={pricing.inCart}
           onClose={() => setPricing(null)}
           onSave={async ({ price, priceType, quantity, variantId, inCart }) => {
-            await s.setMonthItem(month, pricing.product.id, { price, priceType, quantity, variantId, checked: inCart });
+            await s.setListItem(pricing.product.id, { price, priceType, quantity, variantId, checked: inCart });
             setPricing(null);
           }}
         />
@@ -345,7 +335,7 @@ function AddModal({
   const [search, setSearch] = useState("");
   const found = available.filter((p) => matches(search, p.name, s.categoryName(p.categoryId)));
   return (
-    <Modal open onClose={onClose} title="Adicionar ao mês" size="lg">
+    <Modal open onClose={onClose} title="Adicionar à lista" size="lg">
       {s.products.length === 0 ? (
         <p className={styles.muted}>Nenhum produto cadastrado ainda. Cadastre-os em Produtos.</p>
       ) : available.length === 0 ? (
@@ -358,7 +348,7 @@ function AddModal({
           ) : (
             <ul className={styles.list}>
               {found.map((p) => (
-                <AddMonthRow key={p.id} product={p} onAdd={onAdd} />
+                <AddListRow key={p.id} product={p} onAdd={onAdd} />
               ))}
             </ul>
           )}
@@ -368,7 +358,7 @@ function AddModal({
   );
 }
 
-function AddMonthRow({ product, onAdd }: { product: Product; onAdd: (p: Product, quantity: number, variantId: string | null) => Promise<void> }) {
+function AddListRow({ product, onAdd }: { product: Product; onAdd: (p: Product, quantity: number, variantId: string | null) => Promise<void> }) {
   const [qty, setQty] = useState("1");
   const [variantId, setVariantId] = useState<string | null>(product.variants?.length === 1 ? product.variants[0].id : null);
   const [busy, setBusy] = useState(false);
@@ -409,7 +399,7 @@ function AddMonthRow({ product, onAdd }: { product: Product; onAdd: (p: Product,
   );
 }
 
-/** Item comprado pontualmente: fica só na lista do mês, sem ir para os produtos. */
+/** Item comprado pontualmente: fica só na lista, sem ir para os produtos. */
 function TempItemModal({
   onClose,
   onSave,
@@ -428,7 +418,7 @@ function TempItemModal({
       onClose={onClose}
       onSubmit={() => onSave({ name: name.trim(), unit, quantity: Number(qty) })}
     >
-      <p className={styles.muted}>Fica só na lista deste mês: não é cadastrado nos produtos nem entra no histórico de preços.</p>
+      <p className={styles.muted}>Fica só na lista: não é cadastrado nos produtos nem entra no histórico de preços.</p>
       <Field label="Nome">
         <input className={ui.input} autoFocus placeholder="Ex.: Vela de aniversário" value={name} onChange={(e) => setName(e.target.value)} />
       </Field>
@@ -456,7 +446,7 @@ function PriceModal({
   onSave,
 }: {
   product: Product;
-  item?: MonthItem;
+  item?: ListItem;
   initialInCart: boolean;
   onClose: () => void;
   onSave: (data: { price: number | null; priceType: PriceType; quantity: number; variantId: string | null; inCart: boolean }) => Promise<void>;
@@ -564,7 +554,7 @@ function FinishModal({
           ))}
         </datalist>
       </Field>
-      <Field label="Data da compra">
+      <Field label="Data da compra" hint="A compra entra no histórico no mês desta data.">
         <input className={ui.input} type="date" value={date} onChange={(e) => setDate(e.target.value)} />
       </Field>
       {pendingCount > 0 && (
@@ -576,7 +566,7 @@ function FinishModal({
           </legend>
           <label>
             <input type="radio" name="pending" checked={keepPending} onChange={() => setKeepPending(true)} />
-            Manter na lista do mês
+            Manter na lista
           </label>
           <label>
             <input type="radio" name="pending" checked={!keepPending} onChange={() => setKeepPending(false)} />

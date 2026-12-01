@@ -14,6 +14,7 @@ import {
   hasPasswordProvider,
 } from "@/lib/firebase";
 import { GoogleIcon } from "@/features/auth/GoogleIcon";
+import { SidebarLayoutCard } from "./SidebarLayoutCard";
 import styles from "./SettingsView.module.scss";
 
 const MIN_LENGTH = 6;
@@ -27,10 +28,11 @@ export function SettingsView() {
 
   return (
     <>
-      <PageHeader icon={Settings} title="Configurações" description="Gerencie sua conta e as formas de acesso." />
+      <PageHeader icon={Settings} title="Configurações" description="Gerencie sua conta, as formas de acesso e a organização do menu." />
       <div className={styles.grid}>
         <SignInMethodsCard user={user} />
         <PasswordCard user={user} onChanged={() => setVersion((v) => v + 1)} />
+        <SidebarLayoutCard />
       </div>
     </>
   );

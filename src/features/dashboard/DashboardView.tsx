@@ -1,11 +1,13 @@
 "use client";
 
 import { useState, type DragEvent, type ReactNode } from "react";
-import { ArrowDown, ArrowUp, Check, EyeOff, GripVertical, LayoutDashboard, Plus, RotateCcw, Settings2 } from "lucide-react";
+import Link from "next/link";
+import { ArrowDown, ArrowLeft, ArrowRight, ArrowUp, Check, EyeOff, GripVertical, LayoutDashboard, Plus, RotateCcw, Settings2 } from "lucide-react";
 import { useAuth } from "@/components/providers";
 import { PageHeader } from "@/components/layout";
 import { Button, EmptyState, IconButton } from "@/components/ui";
 import { useGreeting } from "@/hooks/useGreeting";
+import { NAVIGATION, getNavItemTarget } from "@/config/navigation";
 import { cn } from "@/lib/utils/cn";
 import { FinanceDataProvider } from "@/features/finance";
 import { TravelDataProvider } from "@/features/travel";
@@ -13,11 +15,15 @@ import { CalendarDataProvider } from "@/features/calendar";
 import { TasksDataProvider } from "@/features/tasks";
 import { NotesDataProvider } from "@/features/notes";
 import { ShoppingDataProvider } from "@/features/shopping";
+import { NutritionDataProvider } from "@/features/nutrition";
+import { BedtimeQuick, SleepDataProvider } from "@/features/sleep";
 import { CardLoading, ModuleCard, ModuleIcon, moduleLabel } from "./components/ModuleCard";
 import {
   CalendarSummary,
   FinanceSummary,
   NotesSummary,
+  NutritionSummary,
+  SleepSummary,
   PasswordsSummary,
   ShoppingSummary,
   TasksSummary,
@@ -88,11 +94,144 @@ const CARDS: CardDef[] = [
       </NotesDataProvider>
     ),
   },
+  {
+    id: "nutrition",
+    render: () => (
+      <NutritionDataProvider>
+        <NutritionSummary />
+      </NutritionDataProvider>
+    ),
+  },
+  {
+    id: "health",
+    render: () => (
+      <SleepDataProvider>
+        <SleepSummary />
+      </SleepDataProvider>
+    ),
+  },
+  {
+    id: "bedtime",
+    render: () => (
+      <SleepDataProvider>
+        <BedtimeQuick />
+      </SleepDataProvider>
+    ),
+  },
   { id: "passwords", render: () => <PasswordsSummary /> },
 ];
 
 const CARD_IDS = CARDS.map((c) => c.id);
 const CARD_BY_ID = Object.fromEntries(CARDS.map((c) => [c.id, c]));
+
+/** Módulos disponíveis (sem o próprio Dashboard e sem os "Em breve"), na ordem do menu. */
+const SHORTCUTS = NAVIGATION.filter((s) => !s.title)
+  .flatMap((s) => s.items)
+  .filter((i) => i.id !== "dashboard" && !i.comingSoon);
+
+const SHORTCUT_IDS = SHORTCUTS.map((i) => i.id);
+const SHORTCUT_BY_ID = Object.fromEntries(SHORTCUTS.map((i) => [i.id, i]));
+
+/** Atalhos com o ícone de cada módulo, acima dos cards. No modo Organizar: arrastar, setas e ocultar. */
+function ModuleShortcuts({ editing, state }: { editing: boolean; state: ReturnType<typeof useDashboardLayout> }) {
+  const { layout, save, setDraft } = state;
+  const [dragId, setDragId] = useState<string | null>(null);
+  if (!layout) return null;
+
+  const visible = layout.order.filter((id) => !layout.hidden.includes(id));
+  const hidden = layout.order.filter((id) => layout.hidden.includes(id));
+  const commit = (next: DashboardLayout) => void save(next).catch(() => {});
+  const shift = (id: string, dir: -1 | 1) => {
+    const other = visible[visible.indexOf(id) + dir];
+    if (other) commit({ ...layout, order: moveTo(layout.order, id, other) });
+  };
+
+  return (
+    <>
+      {editing && hidden.length > 0 && (
+        <div className={styles.tray}>
+          <p className={styles.trayHint}>Atalhos ocultos:</p>
+          <div className={styles.trayItems}>
+            {hidden.map((id) => (
+              <button
+                key={id}
+                type="button"
+                className={styles.trayItem}
+                onClick={() => commit({ ...layout, hidden: layout.hidden.filter((x) => x !== id) })}
+              >
+                <ModuleIcon id={id} size={16} />
+                {SHORTCUT_BY_ID[id].label}
+                <Plus size={16} aria-label="Mostrar" />
+              </button>
+            ))}
+          </div>
+        </div>
+      )}
+
+      {(visible.length > 0 || editing) && (
+        <nav className={cn(styles.shortcuts, editing && styles.shortcutsEditing)} aria-label="Módulos">
+          {visible.map((id, i) => {
+            const item = SHORTCUT_BY_ID[id];
+            const content = (
+              <>
+                <ModuleIcon id={id} size={22} />
+                <span className={styles.shortcutLabel}>{item.label}</span>
+              </>
+            );
+            if (!editing) {
+              return (
+                <Link key={id} href={getNavItemTarget(item)} className={styles.shortcut}>
+                  {content}
+                </Link>
+              );
+            }
+            return (
+              <div
+                key={id}
+                className={cn(styles.shortcut, styles.shortcutEdit, dragId === id && styles.dragging)}
+                draggable
+                onDragStart={(e) => {
+                  e.dataTransfer.effectAllowed = "move";
+                  e.dataTransfer.setData("text/plain", id);
+                  setDragId(id);
+                }}
+                onDragOver={(e) => {
+                  if (!dragId) return;
+                  e.preventDefault();
+                  if (dragId !== id) setDraft({ ...layout, order: moveTo(layout.order, dragId, id) });
+                }}
+                onDrop={(e) => e.preventDefault()}
+                onDragEnd={() => {
+                  setDragId(null);
+                  commit(layout);
+                }}
+              >
+                {content}
+                <div className={styles.shortcutTools}>
+                  <IconButton icon={ArrowLeft} label={`Mover ${item.label} para trás`} size="sm" disabled={i === 0} onClick={() => shift(id, -1)} />
+                  <IconButton
+                    icon={EyeOff}
+                    label={`Ocultar atalho de ${item.label}`}
+                    size="sm"
+                    onClick={() => commit({ ...layout, hidden: [...layout.hidden, id] })}
+                  />
+                  <IconButton
+                    icon={ArrowRight}
+                    label={`Mover ${item.label} para frente`}
+                    size="sm"
+                    disabled={i === visible.length - 1}
+                    onClick={() => shift(id, 1)}
+                  />
+                </div>
+              </div>
+            );
+          })}
+          {editing && visible.length === 0 && <p className={styles.trayHint}>Todos os atalhos estão ocultos.</p>}
+        </nav>
+      )}
+    </>
+  );
+}
 
 /** Move `id` para a posição de `overId` (antes dele ao subir, depois ao descer). */
 function moveTo(order: string[], id: string, overId: string) {
@@ -108,6 +247,7 @@ export function DashboardView() {
   const todayLabel = new Date().toLocaleDateString("pt-BR", { weekday: "long", day: "numeric", month: "long" });
 
   const { layout, save, setDraft, reset } = useDashboardLayout(CARD_IDS);
+  const shortcuts = useDashboardLayout(SHORTCUT_IDS, "shortcuts");
   const [editing, setEditing] = useState(false);
   const [dragId, setDragId] = useState<string | null>(null);
 
@@ -174,7 +314,7 @@ export function DashboardView() {
           layout &&
           (editing ? (
             <>
-              <Button variant="ghost" icon={RotateCcw} onClick={() => void reset().catch(() => {})}>
+              <Button variant="ghost" icon={RotateCcw} onClick={() => void Promise.all([reset(), shortcuts.reset()]).catch(() => {})}>
                 Restaurar padrão
               </Button>
               <Button icon={Check} onClick={() => setEditing(false)}>
@@ -189,13 +329,15 @@ export function DashboardView() {
         }
       />
 
+      <ModuleShortcuts editing={editing} state={shortcuts} />
+
       {!layout ? (
         <CardLoading label="Carregando dashboard" />
       ) : (
         <>
           {editing && (
             <div className={styles.tray}>
-              <p className={styles.trayHint}>Arraste os cards (ou use as setas) para reordenar. Os removidos ficam aqui.</p>
+              <p className={styles.trayHint}>Arraste os atalhos e os cards (ou use as setas) para reordenar. Os cards removidos ficam aqui.</p>
               {hidden.length > 0 && (
                 <div className={styles.trayItems}>
                   {hidden.map((id) => (

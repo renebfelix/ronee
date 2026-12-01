@@ -73,3 +73,156 @@
   display: flex;
   justify-content: flex-end;
 }
+
+// ───────── Menu lateral ─────────
+
+.full {
+  @include up(lg) {
+    grid-column: 1 / -1;
+  }
+
+  > .note {
+    margin-top: $space-3;
+  }
+}
+
+.blocks {
+  display: grid;
+  gap: $space-4;
+  margin-top: $space-4;
+
+  @include up(md) {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  @include up(xl) {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+}
+
+.block {
+  display: flex;
+  flex-direction: column;
+  gap: $space-2;
+  min-height: 120px;
+  padding: $space-3;
+  border: 1px dashed var(--color-border);
+  border-radius: $radius-md;
+  background: var(--color-surface-2);
+}
+
+.blockHead {
+  display: flex;
+  align-items: center;
+  gap: 2px;
+}
+
+.blockTitle {
+  flex: 1;
+  min-width: 0;
+  height: 36px;
+  padding: 0 $space-2;
+  border: 1px solid transparent;
+  border-radius: $radius-sm;
+  background: transparent;
+  font-size: $font-xs;
+  font-weight: $weight-semibold;
+  text-transform: uppercase;
+  letter-spacing: 0.08em;
+  color: var(--color-text-muted);
+  outline: none;
+  @include transition(border-color, background-color);
+
+  &::placeholder {
+    color: var(--color-text-subtle);
+  }
+
+  &:hover {
+    border-color: var(--color-border);
+  }
+
+  &:focus {
+    border-color: var(--color-primary);
+    background: var(--color-surface);
+    color: var(--color-text);
+  }
+}
+
+.blockEmpty {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex: 1;
+  padding: $space-4;
+  font-size: $font-sm;
+  color: var(--color-text-subtle);
+}
+
+.navItems {
+  display: flex;
+  flex-direction: column;
+  gap: $space-1;
+}
+
+.navItem {
+  display: flex;
+  align-items: center;
+  gap: $space-2;
+  padding: $space-1 $space-1 $space-1 $space-2;
+  border: 1px solid var(--color-border);
+  border-radius: $radius-sm;
+  background: var(--color-surface);
+  cursor: grab;
+  user-select: none;
+
+  &:active {
+    cursor: grabbing;
+  }
+}
+
+.navItemDragging {
+  opacity: 0.4;
+}
+
+.grip {
+  flex-shrink: 0;
+  color: var(--color-text-subtle);
+}
+
+.navIcon {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  width: 28px;
+  height: 28px;
+  border-radius: $radius-sm;
+}
+
+@each $accent in primary, success, warning, danger, info {
+  .accent-#{$accent} {
+    background: var(--color-#{$accent}-soft);
+    color: var(--color-#{$accent});
+  }
+}
+
+.navLabel {
+  flex: 1;
+  min-width: 0;
+  font-size: $font-sm;
+  font-weight: $weight-medium;
+  @include truncate;
+}
+
+.blockActions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: $space-3;
+  margin-top: $space-4;
+}
+
+.error {
+  font-size: $font-sm;
+  color: var(--color-danger);
+}

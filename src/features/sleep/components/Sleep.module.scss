@@ -1,0 +1,364 @@
+@use "abstracts" as *;
+
+.muted {
+  font-size: $font-sm;
+  color: var(--color-text-muted);
+}
+
+.toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: $space-2 $space-3;
+  margin-bottom: $space-4;
+}
+
+.layout {
+  display: grid;
+  gap: $space-4;
+
+  @include up(lg) {
+    grid-template-columns: minmax(0, 1fr) 340px;
+    align-items: start;
+  }
+}
+
+.side {
+  display: flex;
+  flex-direction: column;
+  gap: $space-4;
+
+  @include up(lg) {
+    order: 2;
+    position: sticky;
+    top: calc(#{$topbar-height} + #{$space-4});
+  }
+}
+
+.mainCol {
+  display: flex;
+  flex-direction: column;
+  gap: $space-4;
+  min-width: 0;
+}
+
+.panel {
+  display: flex;
+  flex-direction: column;
+  gap: $space-3;
+  padding: $space-4;
+  min-width: 0;
+  @include surface;
+}
+
+.panelTitle {
+  display: flex;
+  align-items: center;
+  gap: $space-2;
+  font-weight: $weight-semibold;
+
+  > span:first-of-type {
+    flex: 1;
+  }
+}
+
+// Botão "Vou dormir" / "Acordei"
+.bedtime {
+  display: flex;
+  flex-direction: column;
+  gap: $space-3;
+  padding: $space-5;
+  border-radius: $radius-lg;
+  color: #eef0fa;
+  background: linear-gradient(135deg, #2b2f6b 0%, #4a3a8c 100%);
+  box-shadow: var(--shadow-sm);
+
+  p {
+    font-size: $font-sm;
+    opacity: 0.85;
+  }
+}
+
+.bedtimeHead {
+  display: flex;
+  align-items: center;
+  gap: $space-3;
+  font-weight: $weight-semibold;
+}
+
+.bedtimeBig {
+  font-size: $font-3xl;
+  font-weight: $weight-bold;
+  line-height: 1;
+  font-variant-numeric: tabular-nums;
+}
+
+.bedtimeActions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: $space-2;
+
+  // Botões claros sobre o fundo escuro, nos dois temas.
+  button:first-child {
+    background: #ffffff;
+    color: #2b2f6b;
+    border-color: #ffffff;
+  }
+
+  button + button {
+    color: #eef0fa;
+    border-color: rgba(255, 255, 255, 0.4);
+    background: transparent;
+  }
+}
+
+// Indicadores
+.kpis {
+  display: grid;
+  gap: $space-3;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+
+  @include up(md) {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+  }
+}
+
+.kpisSide {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+
+  @include up(md) {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+.kpi {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  padding: $space-3 $space-4;
+  min-width: 0;
+  @include surface;
+
+  > span {
+    font-size: $font-xs;
+    color: var(--color-text-muted);
+  }
+
+  strong {
+    font-size: $font-xl;
+    font-variant-numeric: tabular-nums;
+  }
+
+  small {
+    font-size: $font-xs;
+    color: var(--color-text-muted);
+  }
+}
+
+.good {
+  color: var(--color-success);
+}
+
+.warn {
+  color: var(--color-warning);
+}
+
+.bad {
+  color: var(--color-danger);
+}
+
+.chartBox {
+  width: 100%;
+  height: 240px;
+}
+
+// Lista de noites
+.nights {
+  display: flex;
+  flex-direction: column;
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+
+.night {
+  display: flex;
+  align-items: center;
+  gap: $space-3;
+  width: 100%;
+  padding: $space-3 $space-2;
+  text-align: left;
+  border-radius: $radius-md;
+  @include transition(background-color);
+  @include focus-visible;
+
+  &:hover {
+    background: var(--color-surface-2);
+  }
+}
+
+.nights > li + li {
+  border-top: 1px solid var(--color-border);
+}
+
+.nightDate {
+  flex-shrink: 0;
+  width: 52px;
+  text-align: center;
+  line-height: 1.1;
+
+  strong {
+    display: block;
+    font-size: $font-lg;
+  }
+
+  small {
+    font-size: $font-xs;
+    color: var(--color-text-muted);
+    text-transform: capitalize;
+  }
+}
+
+.nightBody {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.nightLine {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px $space-3;
+  font-size: $font-sm;
+  color: var(--color-text-muted);
+
+  > span {
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+  }
+}
+
+.nightDuration {
+  flex-shrink: 0;
+  text-align: right;
+
+  strong {
+    display: block;
+    font-size: $font-lg;
+    font-variant-numeric: tabular-nums;
+  }
+
+  small {
+    font-size: $font-xs;
+  }
+}
+
+.stars {
+  display: inline-flex;
+  gap: 1px;
+  color: var(--color-warning);
+
+  .starOff {
+    color: var(--color-border);
+  }
+}
+
+.tagRow {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+}
+
+// Formulário
+.qualityPick {
+  display: flex;
+  gap: $space-1;
+}
+
+.starBtn {
+  @include flex-center;
+  width: 40px;
+  height: 40px;
+  border-radius: $radius-md;
+  color: var(--color-border);
+  @include transition(color, background-color);
+
+  &:hover {
+    background: var(--color-surface-2);
+  }
+}
+
+.starOn {
+  color: var(--color-warning);
+}
+
+.computed {
+  display: flex;
+  flex-wrap: wrap;
+  gap: $space-2 $space-4;
+  padding: $space-3;
+  border-radius: $radius-md;
+  background: var(--color-surface-2);
+  font-size: $font-sm;
+
+  strong {
+    font-variant-numeric: tabular-nums;
+  }
+}
+
+.formFoot {
+  display: flex;
+  align-items: center;
+  gap: $space-2;
+  width: 100%;
+
+  > :first-child {
+    margin-right: auto;
+  }
+}
+
+// Análise
+.charts {
+  display: grid;
+  gap: $space-4;
+  margin-top: $space-4;
+
+  @include up(lg) {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+.wide {
+  @include up(lg) {
+    grid-column: 1 / -1;
+  }
+}
+
+.habits {
+  display: flex;
+  flex-direction: column;
+  gap: $space-3;
+}
+
+.habit {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 4px $space-3;
+  align-items: center;
+  font-size: $font-sm;
+}
+
+.habitDelta {
+  font-weight: $weight-semibold;
+  font-variant-numeric: tabular-nums;
+}
+
+.habitMeta {
+  grid-column: 1 / -1;
+  font-size: $font-xs;
+  color: var(--color-text-muted);
+}

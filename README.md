@@ -112,3 +112,31 @@ no primeiro acesso), prioridade, prazo, busca, filtros e ordenação.
 - **TWA (Play Store)**: veja [twa/README.md](twa/README.md). O arquivo
   `public/.well-known/assetlinks.json` precisa receber o nome do pacote e a impressão digital SHA-256
   da chave de assinatura.
+
+## Alimentação
+
+Módulo em `src/features/nutrition/` (rotas em `/alimentacao`), com dados em `users/{uid}/modules/nutrition/...`:
+
+- **Diário**: refeições do dia (café da manhã, almoço, jantar e lanches) com horário, alimentos e porção
+  em texto livre. Alimentos já usados viram sugestões, e a última porção de cada um é preenchida sozinha.
+- **Água**: contador do dia por copos ou ml, com meta diária e tamanho do copo configuráveis
+  (no próprio documento do módulo, em `settings`), e botão de desfazer o último registro.
+- **Cardápio semanal**: arraste receitas do painel para cada dia/refeição (ou toque no + no celular) e
+  arraste os pratos entre dias. O que está no cardápio de hoje aparece no Diário para registrar em 1 toque.
+- **Receitas**: os pratos usados no cardápio. Excluir uma receita a remove do cardápio, mas não do diário.
+- **Análise**: refeições ou alimentos por hora do dia, distribuição por refeição com horário médio e
+  água por dia em relação à meta (7, 30 ou 90 dias).
+
+## Sono e saúde
+
+Módulo em `src/features/sleep/` (rotas em `/saude`), com dados em `users/{uid}/modules/sleep/...`:
+
+- **Registro em 1 toque**: "Vou dormir" guarda a hora de deitar (`bedSince` no documento do módulo) e
+  "Acordei" abre o registro da noite já preenchido.
+- **Noites** (`nights/{dia em que acordou}`): deitou, acordou, minutos até dormir, despertares e tempo
+  acordado, qualidade (1–5), como acordou, hábitos do dia anterior e observações. Tempo dormindo e
+  eficiência são calculados.
+- **Meta**: horas por noite e horários-alvo para deitar e acordar (em `settings` no documento do módulo).
+- **Sono**: última noite, média e débito de sono em 7 dias, regularidade e gráfico dos últimos 14 dias.
+- **Análise**: 7, 30 ou 90 dias com duração, eficiência, qualidade, horários médios, regularidade, jet lag
+  social e a diferença de sono nas noites com e sem cada hábito.

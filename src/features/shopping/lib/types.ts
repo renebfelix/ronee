@@ -25,8 +25,8 @@ export interface Product {
 /** Preço de unidade (varejo) ou de atacado; ausente = unidade. */
 export type PriceType = "unit" | "wholesale";
 
-/** Item da lista do mês. O id é o do produto (ou aleatório, no item avulso). */
-export interface MonthItem {
+/** Item da lista de compras (lista única, sem mês). O id é o do produto (ou aleatório, no item avulso). */
+export interface ListItem {
   id: string;
   checked: boolean;
   /** null = preço não informado. */

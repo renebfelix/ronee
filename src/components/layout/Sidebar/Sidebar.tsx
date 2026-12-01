@@ -3,7 +3,8 @@
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { X } from "lucide-react";
-import { NAVIGATION, getNavItemTarget, isRouteActive, type NavItem } from "@/config/navigation";
+import { getNavItemTarget, isRouteActive, type NavItem } from "@/config/navigation";
+import { useSidebarLayout } from "@/hooks/useSidebarLayout";
 import { cn } from "@/lib/utils/cn";
 import { Badge, IconButton, Logo } from "@/components/ui";
 import styles from "./Sidebar.module.scss";
@@ -75,6 +76,8 @@ function NavLink({ item, pathname, onNavigate }: { item: NavItem; pathname: stri
 
 export function Sidebar({ open, onClose }: SidebarProps) {
   const pathname = usePathname();
+  // Blocos e ordem definidos pelo usuário em Configurações → Menu lateral.
+  const { sections } = useSidebarLayout();
 
   return (
     <>
@@ -86,8 +89,8 @@ export function Sidebar({ open, onClose }: SidebarProps) {
         </div>
 
         <nav className={styles.nav}>
-          {NAVIGATION.map((section, i) => (
-            <div key={section.title ?? i} className={styles.section}>
+          {sections.map((section, i) => (
+            <div key={`${i}-${section.title ?? ""}`} className={styles.section}>
               {section.title && <p className={styles.sectionTitle}>{section.title}</p>}
               <ul className={styles.list}>
                 {section.items.map((item) => (

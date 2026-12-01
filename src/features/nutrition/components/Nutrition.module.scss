@@ -1,0 +1,799 @@
+@use "abstracts" as *;
+
+.muted {
+  font-size: $font-sm;
+  color: var(--color-text-muted);
+}
+
+.toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: $space-2 $space-3;
+  margin-bottom: $space-4;
+}
+
+.dateNav {
+  display: inline-flex;
+  align-items: center;
+  gap: $space-1;
+  height: 44px;
+  padding: 0 $space-1;
+  background: var(--color-surface);
+  border: 1px solid var(--color-border);
+  border-radius: $radius-md;
+
+  strong {
+    min-width: 200px;
+    text-align: center;
+    font-size: $font-sm;
+  }
+}
+
+.dateInput {
+  width: auto;
+}
+
+.section {
+  display: flex;
+  flex-direction: column;
+  gap: $space-3;
+
+  & + & {
+    margin-top: $space-6;
+  }
+}
+
+.sectionTitle {
+  font-size: $font-sm;
+  font-weight: $weight-semibold;
+  color: var(--color-text-muted);
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+}
+
+// ───────── Diário ─────────
+
+.diaryLayout {
+  display: grid;
+  gap: $space-4;
+
+  @include up(lg) {
+    grid-template-columns: minmax(0, 1fr) 320px;
+    align-items: start;
+  }
+}
+
+.side {
+  display: flex;
+  flex-direction: column;
+  gap: $space-4;
+
+  @include up(lg) {
+    position: sticky;
+    top: calc(#{$topbar-height} + #{$space-4});
+    order: 2;
+  }
+}
+
+.meals {
+  display: flex;
+  flex-direction: column;
+  gap: $space-4;
+}
+
+.mealCard {
+  @include surface;
+  overflow: hidden;
+}
+
+.mealHead {
+  display: flex;
+  align-items: center;
+  gap: $space-3;
+  padding: $space-3 $space-4;
+  border-bottom: 1px solid var(--color-border);
+}
+
+.mealIcon {
+  @include flex-center;
+  flex-shrink: 0;
+  width: 34px;
+  height: 34px;
+  border-radius: $radius-md;
+  color: var(--meal);
+  background: color-mix(in srgb, var(--meal) 14%, transparent);
+}
+
+.mealTitle {
+  flex: 1;
+  min-width: 0;
+  font-weight: $weight-semibold;
+
+  small {
+    margin-left: $space-2;
+    font-weight: $weight-regular;
+    color: var(--color-text-muted);
+  }
+}
+
+.entries {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+
+.entry {
+  display: flex;
+  align-items: flex-start;
+  gap: $space-3;
+  width: 100%;
+  padding: $space-3 $space-4;
+  text-align: left;
+  @include transition(background-color);
+  @include focus-visible;
+
+  &:hover {
+    background: var(--color-surface-2);
+  }
+}
+
+.entries > li + li {
+  border-top: 1px solid var(--color-border);
+}
+
+.entryTime {
+  flex-shrink: 0;
+  min-width: 46px;
+  font-size: $font-sm;
+  font-weight: $weight-semibold;
+  font-variant-numeric: tabular-nums;
+  color: var(--meal, var(--color-text));
+}
+
+.entryBody {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.itemList {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px $space-2;
+  font-size: $font-sm;
+
+  span {
+    white-space: nowrap;
+  }
+
+  em {
+    font-style: normal;
+    color: var(--color-text-muted);
+  }
+}
+
+.entryNotes {
+  font-size: $font-xs;
+  color: var(--color-text-muted);
+}
+
+.emptyMeal {
+  padding: $space-3 $space-4;
+  font-size: $font-sm;
+  color: var(--color-text-subtle);
+}
+
+.planned {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: $space-2;
+  padding: $space-2 $space-4;
+  background: var(--color-surface-2);
+  border-top: 1px solid var(--color-border);
+  font-size: $font-xs;
+  color: var(--color-text-muted);
+}
+
+.plannedChip {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 3px $space-2;
+  border: 1px dashed var(--meal, var(--color-border));
+  border-radius: $radius-full;
+  font-size: $font-xs;
+  font-weight: $weight-medium;
+  color: var(--color-text);
+  background: var(--color-surface);
+  @include transition(background-color);
+
+  &:hover {
+    background: color-mix(in srgb, var(--meal) 14%, var(--color-surface));
+  }
+}
+
+.dayStats {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: $space-2;
+}
+
+.stat {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  padding: $space-3;
+  border-radius: $radius-md;
+  background: var(--color-surface-2);
+
+  span {
+    font-size: $font-xs;
+    color: var(--color-text-muted);
+  }
+
+  strong {
+    font-size: $font-lg;
+    font-variant-numeric: tabular-nums;
+  }
+}
+
+// Itens do formulário de refeição
+.itemRows {
+  display: flex;
+  flex-direction: column;
+  gap: $space-2;
+}
+
+.itemRow {
+  display: grid;
+  grid-template-columns: minmax(0, 1.6fr) minmax(0, 1fr) auto;
+  gap: $space-2;
+  align-items: center;
+}
+
+.typePick {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: $space-2;
+
+  @include up(sm) {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+  }
+}
+
+.typeBtn {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 4px;
+  padding: $space-2;
+  border: 1px solid var(--color-border);
+  border-radius: $radius-md;
+  font-size: $font-xs;
+  font-weight: $weight-medium;
+  color: var(--color-text-muted);
+  @include transition(background-color, border-color, color);
+
+  &:hover {
+    border-color: var(--meal);
+  }
+}
+
+.typeOn {
+  border-color: var(--meal);
+  color: var(--meal);
+  background: color-mix(in srgb, var(--meal) 12%, transparent);
+}
+
+.formFoot {
+  display: flex;
+  align-items: center;
+  gap: $space-2;
+  width: 100%;
+
+  > :first-child {
+    margin-right: auto;
+  }
+}
+
+// ───────── Água ─────────
+
+.water {
+  display: flex;
+  flex-direction: column;
+  gap: $space-4;
+  padding: $space-4;
+  @include surface;
+}
+
+.waterHead {
+  display: flex;
+  align-items: center;
+  gap: $space-3;
+
+  > div {
+    flex: 1;
+    min-width: 0;
+  }
+}
+
+.waterIcon {
+  @include flex-center;
+  width: 34px;
+  height: 34px;
+  border-radius: $radius-md;
+  color: var(--color-info);
+  background: var(--color-info-soft);
+}
+
+.waterTitle {
+  font-weight: $weight-semibold;
+}
+
+.waterAmount {
+  display: flex;
+  align-items: baseline;
+  gap: $space-2;
+
+  strong {
+    font-size: $font-3xl;
+    line-height: 1;
+    font-variant-numeric: tabular-nums;
+  }
+}
+
+.waterTrack {
+  height: 10px;
+  border-radius: $radius-full;
+  background: var(--color-surface-2);
+  overflow: hidden;
+}
+
+.waterBar {
+  display: block;
+  height: 100%;
+  border-radius: inherit;
+  background: var(--color-info);
+  @include transition(width, background-color);
+}
+
+.waterDone {
+  background: var(--color-success);
+}
+
+.glasses {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+  color: var(--color-info);
+
+  svg {
+    opacity: 0.25;
+  }
+
+  .glassFull {
+    opacity: 1;
+  }
+}
+
+.waterActions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: $space-2;
+}
+
+.customMl {
+  display: flex;
+  gap: $space-2;
+
+  input {
+    flex: 1;
+  }
+}
+
+// ───────── Cardápio ─────────
+
+.menuLayout {
+  display: grid;
+  gap: $space-4;
+
+  @include up(xxl) {
+    grid-template-columns: 240px minmax(0, 1fr);
+    align-items: start;
+  }
+}
+
+.recipePanel {
+  display: flex;
+  flex-direction: column;
+  gap: $space-3;
+  padding: $space-4;
+  @include surface;
+
+  @include up(xxl) {
+    position: sticky;
+    top: calc(#{$topbar-height} + #{$space-4});
+    max-height: calc(100vh - #{$topbar-height} - #{$space-8});
+    overflow: auto;
+  }
+}
+
+.recipePool {
+  display: flex;
+  flex-wrap: wrap;
+  gap: $space-2;
+
+  @include up(xxl) {
+    flex-direction: column;
+    flex-wrap: nowrap;
+  }
+}
+
+.recipeChip {
+  display: flex;
+  align-items: center;
+  gap: $space-2;
+  padding: $space-2 $space-3;
+  border: 1px solid var(--color-border);
+  border-left: 3px solid var(--meal);
+  border-radius: $radius-sm;
+  background: var(--color-surface);
+  font-size: $font-sm;
+  cursor: grab;
+  user-select: none;
+  @include transition(border-color, box-shadow);
+
+  &:hover {
+    box-shadow: var(--shadow-sm);
+  }
+
+  &:active {
+    cursor: grabbing;
+  }
+
+  svg {
+    flex-shrink: 0;
+    color: var(--color-text-subtle);
+  }
+
+  span {
+    @include truncate;
+  }
+}
+
+.week {
+  display: grid;
+  gap: $space-3;
+  grid-template-columns: minmax(0, 1fr);
+
+  @include up(sm) {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  @include up(lg) {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+  }
+
+  @include up(xl) {
+    grid-template-columns: repeat(7, minmax(0, 1fr));
+  }
+}
+
+.day {
+  display: flex;
+  flex-direction: column;
+  @include surface;
+  overflow: hidden;
+}
+
+.dayToday {
+  border-color: var(--color-primary);
+}
+
+.dayHead {
+  display: flex;
+  align-items: baseline;
+  gap: $space-2;
+  padding: $space-2 $space-3;
+  border-bottom: 1px solid var(--color-border);
+  font-size: $font-sm;
+
+  strong {
+    font-size: $font-lg;
+  }
+
+  .dayToday & {
+    color: var(--color-primary);
+    background: var(--color-primary-soft);
+  }
+}
+
+.slot {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  min-height: 76px;
+  padding: $space-2;
+  @include transition(background-color);
+
+  & + & {
+    border-top: 1px dashed var(--color-border);
+  }
+}
+
+.slotOver {
+  background: color-mix(in srgb, var(--meal) 12%, transparent);
+  outline: 2px dashed var(--meal);
+  outline-offset: -3px;
+}
+
+.slotHead {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 4px;
+  font-size: 0.6875rem;
+  font-weight: $weight-semibold;
+  text-transform: uppercase;
+  letter-spacing: 0.03em;
+  color: var(--meal);
+
+  span {
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+  }
+}
+
+.slotAdd {
+  @include flex-center;
+  width: 22px;
+  height: 22px;
+  border-radius: $radius-sm;
+  color: var(--color-text-subtle);
+  @include transition(background-color, color);
+  @include focus-visible;
+
+  &:hover {
+    color: var(--meal);
+    background: var(--color-surface-2);
+  }
+}
+
+.planItem {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  padding: 4px 4px 4px $space-2;
+  border-radius: $radius-sm;
+  background: color-mix(in srgb, var(--meal) 12%, var(--color-surface));
+  font-size: $font-xs;
+  font-weight: $weight-medium;
+  cursor: grab;
+  user-select: none;
+
+  span {
+    flex: 1;
+    min-width: 0;
+    @include truncate;
+  }
+
+  button {
+    @include flex-center;
+    flex-shrink: 0;
+    width: 18px;
+    height: 18px;
+    border-radius: 4px;
+    color: var(--color-text-muted);
+
+    &:hover {
+      color: var(--color-danger);
+      background: var(--color-surface);
+    }
+  }
+}
+
+.dragging {
+  opacity: 0.4;
+}
+
+.pickList {
+  display: flex;
+  flex-direction: column;
+  gap: $space-1;
+  max-height: 50vh;
+  overflow: auto;
+}
+
+.pickItem {
+  display: flex;
+  align-items: center;
+  gap: $space-3;
+  padding: $space-2 $space-3;
+  border-radius: $radius-md;
+  text-align: left;
+  @include transition(background-color);
+
+  &:hover {
+    background: var(--color-surface-2);
+  }
+}
+
+.dot {
+  flex-shrink: 0;
+  width: 10px;
+  height: 10px;
+  border-radius: $radius-full;
+  background: var(--meal);
+}
+
+// ───────── Receitas ─────────
+
+.recipeGrid {
+  display: grid;
+  gap: $space-3;
+  grid-template-columns: repeat(auto-fill, minmax(260px, 1fr));
+}
+
+.recipeCard {
+  display: flex;
+  flex-direction: column;
+  gap: $space-2;
+  padding: $space-4;
+  text-align: left;
+  @include surface;
+  border-top: 3px solid var(--meal);
+  @include transition(box-shadow);
+  @include focus-visible;
+
+  &:hover {
+    box-shadow: var(--shadow-md, var(--shadow-sm));
+  }
+}
+
+.recipeName {
+  font-weight: $weight-semibold;
+}
+
+.recipeNotes {
+  font-size: $font-sm;
+  color: var(--color-text-muted);
+  white-space: pre-line;
+  display: -webkit-box;
+  -webkit-line-clamp: 3;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+}
+
+// ───────── Análise ─────────
+
+.kpis {
+  display: grid;
+  gap: $space-3;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  margin-bottom: $space-4;
+
+  @include up(md) {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+  }
+}
+
+.kpi {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  padding: $space-4;
+  @include surface;
+
+  span {
+    font-size: $font-xs;
+    color: var(--color-text-muted);
+  }
+
+  strong {
+    font-size: $font-2xl;
+    font-variant-numeric: tabular-nums;
+  }
+
+  small {
+    font-size: $font-xs;
+    color: var(--color-text-muted);
+  }
+}
+
+.charts {
+  display: grid;
+  gap: $space-4;
+
+  @include up(lg) {
+    grid-template-columns: minmax(0, 1.4fr) minmax(0, 1fr);
+  }
+}
+
+.chartCard {
+  display: flex;
+  flex-direction: column;
+  gap: $space-3;
+  padding: $space-4;
+  min-width: 0;
+  @include surface;
+}
+
+.chartWide {
+  @include up(lg) {
+    grid-column: 1 / -1;
+  }
+}
+
+.chartTitle {
+  display: flex;
+  align-items: center;
+  gap: $space-2;
+  font-weight: $weight-semibold;
+}
+
+.chartBox {
+  width: 100%;
+  height: 260px;
+}
+
+.shares {
+  display: flex;
+  flex-direction: column;
+  gap: $space-3;
+}
+
+.share {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.shareHead {
+  display: flex;
+  align-items: center;
+  gap: $space-2;
+  font-size: $font-sm;
+
+  span:first-of-type {
+    flex: 1;
+  }
+
+  em {
+    font-style: normal;
+    color: var(--color-text-muted);
+    font-size: $font-xs;
+  }
+}
+
+.shareTrack {
+  height: 8px;
+  border-radius: $radius-full;
+  background: var(--color-surface-2);
+  overflow: hidden;
+
+  span {
+    display: block;
+    height: 100%;
+    border-radius: inherit;
+    background: var(--meal);
+  }
+}
+
+.legend {
+  display: flex;
+  flex-wrap: wrap;
+  gap: $space-2 $space-4;
+  font-size: $font-xs;
+  color: var(--color-text-muted);
+
+  span {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+  }
+}

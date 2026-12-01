@@ -6,7 +6,8 @@ import { useAuth } from "@/components/providers";
 import { getDb } from "@/lib/firebase";
 
 /**
- * Layout salvo em `users/{uid}/modules/dashboard` → { layout: { order, hidden } }.
+ * Layout salvo em `users/{uid}/modules/dashboard` → { layout: { order, hidden }, shortcuts: { order, hidden } }.
+ * `layout` organiza os cards de resumo; `shortcuts`, os ícones de atalho dos módulos.
  * `order` guarda todos os cards (inclusive os ocultos), então um card volta para o mesmo lugar
  * quando é adicionado de novo.
  */
@@ -23,7 +24,7 @@ function normalize(saved: Partial<DashboardLayout> | undefined, ids: string[]): 
   return { order, hidden: (saved?.hidden ?? []).filter((id) => known.has(id)) };
 }
 
-export function useDashboardLayout(ids: string[]) {
+export function useDashboardLayout(ids: string[], field: "layout" | "shortcuts" = "layout") {
   const { user } = useAuth();
   const uid = user!.uid;
   const idsKey = ids.join(",");
@@ -37,11 +38,11 @@ export function useDashboardLayout(ids: string[]) {
     () =>
       onSnapshot(
         ref,
-        (snap) => setSaved((snap.data()?.layout as Partial<DashboardLayout> | undefined) ?? undefined),
+        (snap) => setSaved((snap.data()?.[field] as Partial<DashboardLayout> | undefined) ?? undefined),
         // Sem acesso ao layout salvo: usa o padrão em vez de travar o dashboard.
         () => setSaved(undefined),
       ),
-    [ref],
+    [ref, field],
   );
 
   // eslint-disable-next-line react-hooks/exhaustive-deps -- idsKey representa `ids`
@@ -51,9 +52,9 @@ export function useDashboardLayout(ids: string[]) {
     (next: DashboardLayout) => {
       setSaved(next); // otimista: o snapshot confirma em seguida
       setDraft(null);
-      return setDoc(ref, { layout: next }, { merge: true });
+      return setDoc(ref, { [field]: next }, { merge: true });
     },
-    [ref],
+    [ref, field],
   );
 
   return {
