@@ -44,14 +44,6 @@
   }
 }
 
-.sectionTitle {
-  font-size: $font-sm;
-  font-weight: $weight-semibold;
-  color: var(--color-text-muted);
-  text-transform: uppercase;
-  letter-spacing: 0.04em;
-}
-
 // ───────── Diário ─────────
 
 .diaryLayout {
@@ -396,74 +388,6 @@
 }
 
 // ───────── Cardápio ─────────
-
-.menuLayout {
-  display: grid;
-  gap: $space-4;
-
-  @include up(xxl) {
-    grid-template-columns: 240px minmax(0, 1fr);
-    align-items: start;
-  }
-}
-
-.recipePanel {
-  display: flex;
-  flex-direction: column;
-  gap: $space-3;
-  padding: $space-4;
-  @include surface;
-
-  @include up(xxl) {
-    position: sticky;
-    top: calc(#{$topbar-height} + #{$space-4});
-    max-height: calc(100vh - #{$topbar-height} - #{$space-8});
-    overflow: auto;
-  }
-}
-
-.recipePool {
-  display: flex;
-  flex-wrap: wrap;
-  gap: $space-2;
-
-  @include up(xxl) {
-    flex-direction: column;
-    flex-wrap: nowrap;
-  }
-}
-
-.recipeChip {
-  display: flex;
-  align-items: center;
-  gap: $space-2;
-  padding: $space-2 $space-3;
-  border: 1px solid var(--color-border);
-  border-left: 3px solid var(--meal);
-  border-radius: $radius-sm;
-  background: var(--color-surface);
-  font-size: $font-sm;
-  cursor: grab;
-  user-select: none;
-  @include transition(border-color, box-shadow);
-
-  &:hover {
-    box-shadow: var(--shadow-sm);
-  }
-
-  &:active {
-    cursor: grabbing;
-  }
-
-  svg {
-    flex-shrink: 0;
-    color: var(--color-text-subtle);
-  }
-
-  span {
-    @include truncate;
-  }
-}
 
 .week {
   display: grid;

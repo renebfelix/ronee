@@ -22,6 +22,7 @@ import tasksStyles from "@/features/tasks/components/Tasks.module.scss";
 import { cn } from "@/lib/utils/cn";
 import { PlaceBadge, PlaceGlyph } from "./components/PlaceBadge";
 import { PlaceForm } from "./components/PlaceForm";
+import { TripChecklist } from "./components/TripChecklist";
 import { TripForm } from "./components/TripForm";
 import type { MapMarker } from "./components/TravelMap";
 import { useTravel } from "./data/TravelDataProvider";
@@ -35,7 +36,7 @@ const TravelMap = dynamic(() => import("./components/TravelMap").then((m) => m.T
   loading: () => <div className={styles.map} />,
 });
 
-type Tab = "places" | "expenses";
+type Tab = "places" | "checklist" | "expenses";
 
 /** Tabela em telas largas; lista em cards no celular (mesma regra de Lançamentos). */
 function useWide(query = "(min-width: 900px)") {
@@ -352,6 +353,10 @@ export function TripDetailView() {
 
   const phase = tripPhase(trip);
   const days = tripDays(trip.startDate, trip.endDate);
+  const checklist = t.checklistByTrip[trip.id] ?? [];
+  const checklistLabel = checklist.length
+    ? `Checklist (${checklist.filter((i) => i.done).length}/${checklist.length})`
+    : "Checklist";
   const hasExpenses = !!trip.financeCategoryId && fin.transactions.some((x) => x.categoryId === trip.financeCategoryId);
 
   const toggleClosed = async () => {
@@ -424,12 +429,15 @@ export function TripDetailView() {
           onChange={setTab}
           options={[
             { value: "places", label: `Lugares e mapa (${(t.placesByTrip[trip.id] ?? []).length})` },
+            { value: "checklist", label: checklistLabel },
             { value: "expenses", label: "Gastos" },
           ]}
         />
       </div>
 
-      {tab === "places" ? <PlacesTab trip={trip} /> : <ExpensesTab trip={trip} />}
+      {tab === "places" && <PlacesTab trip={trip} />}
+      {tab === "checklist" && <TripChecklist trip={trip} />}
+      {tab === "expenses" && <ExpensesTab trip={trip} />}
 
       {editing && <TripForm editing={trip} onClose={() => setEditing(false)} />}
       <ConfirmModal
@@ -439,8 +447,8 @@ export function TripDetailView() {
         title="Excluir viagem"
         text={
           hasExpenses
-            ? `Excluir “${trip.name}” e todos os lugares dela? Os gastos continuam em Finanças, na categoria da viagem (que será desativada).`
-            : `Excluir “${trip.name}” e todos os lugares dela? A categoria da viagem em Finanças também será excluída. Essa ação não pode ser desfeita.`
+            ? `Excluir “${trip.name}”, os lugares e o checklist dela? Os gastos continuam em Finanças, na categoria da viagem (que será desativada).`
+            : `Excluir “${trip.name}”, os lugares e o checklist dela? A categoria da viagem em Finanças também será excluída. Essa ação não pode ser desfeita.`
         }
       />
     </>

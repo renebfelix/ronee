@@ -1,10 +1,6 @@
-import type { Metadata } from "next";
-import { SettingsView } from "@/features/settings";
+import { redirect } from "next/navigation";
 
-export const metadata: Metadata = { title: "Configurações" };
-
-export const instant = false;
-
+// "/configuracoes" abre a página principal do módulo.
 export default function SettingsPage() {
-  return <SettingsView />;
+  redirect("/configuracoes/conta");
 }

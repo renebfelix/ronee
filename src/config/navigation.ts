@@ -23,12 +23,14 @@ import {
   Moon,
   NotebookPen,
   Package,
+  PanelLeft,
   Plane,
   Settings,
   ShoppingBasket,
   ShoppingCart,
   Tag,
   Tags,
+  UserCog,
   Users,
   Wallet,
   type LucideIcon,
@@ -170,7 +172,17 @@ const MODULES: NavItem[] = [
     ],
   },
   { id: "notifications", label: "Alertas", href: "/alertas", icon: Bell, accent: "warning", comingSoon: true },
-  { id: "settings", label: "Configurações", href: "/configuracoes", icon: Settings, accent: "primary" },
+  {
+    id: "settings",
+    label: "Configurações",
+    href: "/configuracoes",
+    icon: Settings,
+    accent: "primary",
+    children: [
+      { id: "settings-account", label: "Conta", href: "/configuracoes/conta", icon: UserCog },
+      { id: "settings-menu", label: "Menu", href: "/configuracoes/menu", icon: PanelLeft },
+    ],
+  },
 ];
 
 /** Fonte única da navegação: módulos disponíveis primeiro, depois os que ainda estão por vir. */

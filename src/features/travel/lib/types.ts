@@ -50,6 +50,17 @@ export interface Place {
 
 export type PlaceInput = Omit<Place, "id" | "tripId" | "createdAt">;
 
+/** Item do checklist de uma viagem (mala, documentos, reservas…). */
+export interface ChecklistItem {
+  id: string;
+  tripId: string;
+  text: string;
+  done: boolean;
+  /** Posição na lista (crescente). */
+  order: number;
+  createdAt: number;
+}
+
 /** Resultado da busca de endereço (/api/geocode). */
 export interface GeoResult {
   name: string;

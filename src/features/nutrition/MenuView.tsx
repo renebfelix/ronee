@@ -1,10 +1,9 @@
 "use client";
 
 import { useState, type CSSProperties, type DragEvent } from "react";
-import Link from "next/link";
-import { CalendarCheck, ChefHat, ChevronLeft, ChevronRight, GripVertical, Plus, X } from "lucide-react";
+import { CalendarCheck, ChevronLeft, ChevronRight, Plus, X } from "lucide-react";
 import { PageHeader } from "@/components/layout";
-import { Button, EmptyState, IconButton, Modal } from "@/components/ui";
+import { Button, IconButton, Modal } from "@/components/ui";
 import { getNavSubItem } from "@/config/navigation";
 import { addDays, today } from "@/features/calendar/lib/dates";
 import { ui } from "@/features/finance/components/kit";
@@ -15,8 +14,7 @@ import { MEAL_COLOR, MEAL_ICON, MEAL_LABEL, MEAL_TYPES, dayHeader, weekDays, wee
 import type { MealType } from "./lib/types";
 import styles from "./components/Nutrition.module.scss";
 
-/** Tipos do dataTransfer: receita nova vinda do painel ou entrada já no cardápio. */
-const RECIPE_MIME = "application/x-ronee-recipe";
+/** Tipo do dataTransfer ao arrastar um prato já no cardápio para outro dia/refeição. */
 const ENTRY_MIME = "application/x-ronee-menu-entry";
 
 const mealVar = (t: MealType) => ({ "--meal": MEAL_COLOR[t] }) as CSSProperties;
@@ -103,23 +101,19 @@ export function MenuView() {
     e.preventDefault();
     setOver(null);
     setDragId(null);
-    const recipeId = e.dataTransfer.getData(RECIPE_MIME);
     const entryId = e.dataTransfer.getData(ENTRY_MIME);
-    if (recipeId) n.addToMenu(slot.date, slot.mealType, recipeId);
-    else if (entryId) {
-      const entry = n.menu.find((x) => x.id === entryId);
-      if (entry && (entry.date !== slot.date || entry.mealType !== slot.mealType)) n.moveInMenu(entryId, slot.date, slot.mealType);
-    }
+    const entry = entryId ? n.menu.find((x) => x.id === entryId) : undefined;
+    if (entry && (entry.date !== slot.date || entry.mealType !== slot.mealType)) n.moveInMenu(entryId, slot.date, slot.mealType);
   };
 
-  const acceptsDrag = (e: DragEvent) => e.dataTransfer.types.includes(RECIPE_MIME) || e.dataTransfer.types.includes(ENTRY_MIME);
+  const acceptsDrag = (e: DragEvent) => e.dataTransfer.types.includes(ENTRY_MIME);
 
   return (
     <>
       <PageHeader
         icon={icon}
         title={label}
-        description="Arraste as receitas para os dias da semana. No celular, toque no + de cada refeição."
+        description="Toque no + de cada refeição para escolher uma receita. Arraste os pratos para trocar de dia."
         actions={
           <Button icon={Plus} variant="outline" onClick={() => setCreating(true)}>
             Nova receita
@@ -141,48 +135,7 @@ export function MenuView() {
         <span className={styles.muted}>{plannedCount === 1 ? "1 prato planejado" : `${plannedCount} pratos planejados`}</span>
       </div>
 
-      <div className={styles.menuLayout}>
-        <aside className={styles.recipePanel} aria-label="Receitas">
-          <div className={styles.sectionTitle}>Receitas</div>
-          {n.recipes.length === 0 ? (
-            <EmptyState
-              icon={ChefHat}
-              title="Nenhuma receita"
-              description="Crie receitas para montar o cardápio."
-              action={
-                <Button size="sm" icon={Plus} onClick={() => setCreating(true)}>
-                  Nova receita
-                </Button>
-              }
-            />
-          ) : (
-            <>
-              <div className={styles.recipePool}>
-                {n.recipes.map((r) => (
-                  <div
-                    key={r.id}
-                    className={styles.recipeChip}
-                    style={mealVar(r.mealType)}
-                    draggable
-                    onDragStart={(e) => {
-                      e.dataTransfer.setData(RECIPE_MIME, r.id);
-                      e.dataTransfer.effectAllowed = "copy";
-                    }}
-                    title={`${r.name} · arraste para um dia`}
-                  >
-                    <GripVertical size={14} aria-hidden />
-                    <span>{r.name}</span>
-                  </div>
-                ))}
-              </div>
-              <Link href="/alimentacao/receitas" className={styles.muted}>
-                Gerenciar receitas
-              </Link>
-            </>
-          )}
-        </aside>
-
-        <div className={styles.week}>
+      <div className={styles.week}>
           {days.map((date) => {
             const h = dayHeader(date);
             return (
@@ -203,7 +156,7 @@ export function MenuView() {
                       onDragOver={(e) => {
                         if (!acceptsDrag(e)) return;
                         e.preventDefault();
-                        e.dataTransfer.dropEffect = e.dataTransfer.types.includes(ENTRY_MIME) ? "move" : "copy";
+                        e.dataTransfer.dropEffect = "move";
                         if (over !== key) setOver(key);
                       }}
                       onDragLeave={(e) => {
@@ -256,7 +209,6 @@ export function MenuView() {
               </div>
             );
           })}
-        </div>
       </div>
 
       {picking && <RecipePicker slot={picking} onClose={() => setPicking(null)} />}

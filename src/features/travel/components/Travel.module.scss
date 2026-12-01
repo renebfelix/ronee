@@ -445,3 +445,87 @@
   flex-wrap: wrap;
   gap: $space-2;
 }
+
+// Checklist
+.checkAdd {
+  display: flex;
+  gap: $space-2;
+  margin-bottom: $space-3;
+}
+
+.checkInput {
+  flex: 1;
+  min-width: 0;
+  height: 42px;
+  padding: 0 $space-3;
+  font: inherit;
+  color: var(--color-text);
+  background: var(--color-surface);
+  border: 1px solid var(--color-border);
+  border-radius: $radius-md;
+  outline: none;
+  @include transition(border-color, box-shadow);
+
+  &:focus {
+    border-color: var(--color-primary);
+    box-shadow: 0 0 0 3px var(--color-primary-soft);
+  }
+}
+
+.checkEdit {
+  height: 32px;
+}
+
+.checkProgress {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: $space-2 $space-3;
+  margin-bottom: $space-3;
+}
+
+.checkBar {
+  flex: 1 1 160px;
+  max-width: 320px;
+  height: 8px;
+  border-radius: $radius-full;
+  background: var(--color-border);
+  overflow: hidden;
+
+  span {
+    display: block;
+    height: 100%;
+    background: var(--color-success);
+    @include transition(width);
+  }
+}
+
+.checkBulk {
+  display: flex;
+  gap: $space-1;
+  margin-left: auto;
+}
+
+.checkItem {
+  align-items: center;
+  cursor: default;
+  padding-top: $space-2;
+  padding-bottom: $space-2;
+}
+
+.checkBtn {
+  margin-top: 0;
+}
+
+.checkText {
+  flex: 1;
+  min-width: 0;
+  padding: $space-1 0;
+  text-align: left;
+  font: inherit;
+  color: inherit;
+  background: none;
+  border: 0;
+  cursor: text;
+  overflow-wrap: anywhere;
+}

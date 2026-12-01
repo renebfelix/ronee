@@ -33,8 +33,13 @@ export function RecipeForm({
         const nm = name.trim();
         if (!nm) return "Informe o nome da receita.";
         const data = { name: nm, mealType, notes: notes.trim() };
-        if (editing) await n.updateRecipe(editing.id, data);
-        else onCreated?.(await n.addRecipe(data));
+        if (editing) {
+          await n.updateRecipe(editing.id, data);
+        } else {
+          // Salva antes: em `onCreated?.(await ...)` os argumentos nem são avaliados sem `onCreated`.
+          const id = await n.addRecipe(data);
+          onCreated?.(id);
+        }
       }}
     >
       <Field label="Nome">

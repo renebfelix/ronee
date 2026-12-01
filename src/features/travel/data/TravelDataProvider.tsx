@@ -9,19 +9,20 @@ import { useFinance } from "@/features/finance/data/FinanceDataProvider";
 import { COLORS } from "@/features/finance/lib/format";
 import type { Category } from "@/features/finance/lib/types";
 import { DEFAULT_PLACE_CATEGORIES, financeCategoryName } from "../lib/travel";
-import type { Place, PlaceCategory, PlaceCategoryInput, PlaceInput, Trip, TripInput } from "../lib/types";
+import type { ChecklistItem, Place, PlaceCategory, PlaceCategoryInput, PlaceInput, Trip, TripInput } from "../lib/types";
 
 /**
  * Dados em `users/{uid}/modules/travel/...`:
  * - `trips/{id}`      → { name, destination, startDate, endDate, companions: string[], financeCategoryId, closed, createdAt }
  * - `places/{id}`     → { tripId, name, categoryId, description, address, lat, lng, date, visited, createdAt }
  * - `categories/{id}` → { name, icon, color, order }
+ * - `checklist/{id}`  → { tripId, text, done, order, createdAt }
  *
  * Os gastos NÃO ficam aqui: são lançamentos de Finanças (`modules/finance/transactions`) na
  * categoria de despesa `trip.financeCategoryId`, criada automaticamente para cada viagem aberta.
  */
-type Col = "trips" | "places" | "categories";
-const COLS: Col[] = ["trips", "places", "categories"];
+type Col = "trips" | "places" | "categories" | "checklist";
+const COLS: Col[] = ["trips", "places", "categories", "checklist"];
 
 export interface TravelData {
   trips: Trip[];
@@ -31,6 +32,7 @@ export interface TravelData {
   categories: PlaceCategory[];
   categoriesById: Record<string, PlaceCategory>;
   placeCounts: Record<string, number>;
+  checklistByTrip: Record<string, ChecklistItem[]>;
 
   /** Cria a viagem (aberta) e a categoria de despesa dela em Finanças. Devolve o id. */
   addTrip: (data: TripInput) => Promise<string>;
@@ -53,6 +55,12 @@ export interface TravelData {
   addCategory: (data: PlaceCategoryInput) => Promise<void>;
   updateCategory: (id: string, data: PlaceCategoryInput) => Promise<void>;
   removeCategory: (id: string) => Promise<void>;
+
+  addChecklistItems: (tripId: string, texts: string[]) => Promise<void>;
+  updateChecklistItem: (id: string, data: Partial<Pick<ChecklistItem, "text" | "done">>) => Promise<void>;
+  removeChecklistItems: (ids: string[]) => Promise<void>;
+  /** Marca/desmarca todos os itens de uma viagem. */
+  setChecklistDone: (tripId: string, done: boolean) => Promise<void>;
 }
 
 const TravelContext = createContext<TravelData | null>(null);
@@ -61,6 +69,7 @@ interface Raw {
   trips: Trip[];
   places: Place[];
   categories: PlaceCategory[];
+  checklist: ChecklistItem[];
 }
 
 /** Viagens, lugares e categorias em tempo real. Precisa estar dentro de <FinanceDataProvider>. */
@@ -68,7 +77,7 @@ export function TravelDataProvider({ children }: { children: ReactNode }) {
   const { user } = useAuth();
   const uid = user!.uid;
   const fin = useFinance();
-  const [raw, setRaw] = useState<Raw>({ trips: [], places: [], categories: [] });
+  const [raw, setRaw] = useState<Raw>({ trips: [], places: [], categories: [], checklist: [] });
   const [ready, setReady] = useState<Record<string, boolean>>({});
   const [error, setError] = useState(false);
 
@@ -125,6 +134,14 @@ export function TravelDataProvider({ children }: { children: ReactNode }) {
     return counts;
   }, [raw.places]);
 
+  const checklistByTrip = useMemo(() => {
+    const map: Record<string, ChecklistItem[]> = {};
+    [...raw.checklist]
+      .sort((a, b) => a.order - b.order || a.createdAt - b.createdAt)
+      .forEach((i) => (map[i.tripId] ??= []).push({ ...i, done: !!i.done }));
+    return map;
+  }, [raw.checklist]);
+
   const { save: finSave, remove: finRemove, newId: finNewId, catById, categories: finCategories, transactions } = fin;
 
   const value = useMemo<TravelData>(() => {
@@ -155,6 +172,7 @@ export function TravelDataProvider({ children }: { children: ReactNode }) {
       categories,
       categoriesById,
       placeCounts,
+      checklistByTrip,
 
       addTrip: async (data) => {
         const tripRef = doc(col("trips"));
@@ -188,6 +206,7 @@ export function TravelDataProvider({ children }: { children: ReactNode }) {
       removeTrip: async (trip) => {
         const batch = writeBatch(getDb());
         raw.places.filter((p) => p.tripId === trip.id).forEach((p) => batch.delete(ref("places", p.id)));
+        raw.checklist.filter((i) => i.tripId === trip.id).forEach((i) => batch.delete(ref("checklist", i.id)));
         batch.delete(ref("trips", trip.id));
         await batch.commit();
         const catId = trip.financeCategoryId;
@@ -207,6 +226,31 @@ export function TravelDataProvider({ children }: { children: ReactNode }) {
       },
       updateCategory: (id, data) => updateDoc(ref("categories", id), data),
       removeCategory: (id) => deleteDoc(ref("categories", id)),
+
+      addChecklistItems: async (tripId, texts) => {
+        const items = texts.map((x) => x.trim()).filter(Boolean);
+        if (!items.length) return;
+        const last = raw.checklist.filter((i) => i.tripId === tripId).reduce((m, i) => Math.max(m, i.order), 0);
+        const now = Date.now();
+        const batch = writeBatch(getDb());
+        items.forEach((text, k) =>
+          batch.set(doc(col("checklist")), { tripId, text, done: false, order: last + k + 1, createdAt: now + k }),
+        );
+        await batch.commit();
+      },
+      updateChecklistItem: (id, data) => updateDoc(ref("checklist", id), data),
+      removeChecklistItems: async (ids) => {
+        const batch = writeBatch(getDb());
+        ids.forEach((id) => batch.delete(ref("checklist", id)));
+        await batch.commit();
+      },
+      setChecklistDone: async (tripId, done) => {
+        const batch = writeBatch(getDb());
+        raw.checklist
+          .filter((i) => i.tripId === tripId && !!i.done !== done)
+          .forEach((i) => batch.update(ref("checklist", i.id), { done }));
+        await batch.commit();
+      },
     };
   }, [
     trips,
@@ -216,7 +260,9 @@ export function TravelDataProvider({ children }: { children: ReactNode }) {
     categories,
     categoriesById,
     placeCounts,
+    checklistByTrip,
     raw.places,
+    raw.checklist,
     col,
     ref,
     finSave,

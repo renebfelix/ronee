@@ -1,7 +1,7 @@
 "use client";
 
 import { useState, type FormEvent } from "react";
-import { CircleCheck, KeyRound, Lock, Mail, Settings, ShieldCheck } from "lucide-react";
+import { CircleCheck, KeyRound, Lock, Mail, ShieldCheck } from "lucide-react";
 import type { User } from "firebase/auth";
 import { useAuth } from "@/components/providers";
 import { PageHeader } from "@/components/layout";
@@ -13,14 +13,17 @@ import {
   hasGoogleProvider,
   hasPasswordProvider,
 } from "@/lib/firebase";
+import { getNavSubItem } from "@/config/navigation";
 import { GoogleIcon } from "@/features/auth/GoogleIcon";
 import { SidebarLayoutCard } from "./SidebarLayoutCard";
 import styles from "./SettingsView.module.scss";
 
 const MIN_LENGTH = 6;
 
-export function SettingsView() {
+/** Configurações → Conta: formas de acesso e senha. */
+export function AccountSettingsView() {
   const { user } = useAuth();
+  const { label, icon } = getNavSubItem("settings-account");
   // O objeto `user` do Firebase é mutado ao vincular a senha; este contador força a nova renderização.
   const [, setVersion] = useState(0);
 
@@ -28,12 +31,23 @@ export function SettingsView() {
 
   return (
     <>
-      <PageHeader icon={Settings} title="Configurações" description="Gerencie sua conta, as formas de acesso e a organização do menu." />
+      <PageHeader icon={icon} title={label} description="Gerencie sua conta e as formas de acesso." />
       <div className={styles.grid}>
         <SignInMethodsCard user={user} />
         <PasswordCard user={user} onChanged={() => setVersion((v) => v + 1)} />
-        <SidebarLayoutCard />
       </div>
+    </>
+  );
+}
+
+/** Configurações → Menu: organização do menu lateral. */
+export function MenuSettingsView() {
+  const { label, icon } = getNavSubItem("settings-menu");
+
+  return (
+    <>
+      <PageHeader icon={icon} title={label} description="Organize a ordem e os blocos do menu lateral." />
+      <SidebarLayoutCard />
     </>
   );
 }
