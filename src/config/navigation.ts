@@ -67,8 +67,8 @@ export interface NavSection {
 
 /**
  * Todos os módulos da plataforma, na ordem em que aparecem.
- * Para ativar um módulo: crie a rota em src/app/(app)/<rota> e remova `comingSoon` — ele sobe sozinho
- * da seção "Em breve" para a lista principal.
+ * Para ativar um módulo: crie a rota em src/app/(app)/<rota> e remova `comingSoon` — ele passa a
+ * aparecer no menu (os módulos "Em breve" não aparecem no menu lateral).
  */
 const MODULES: NavItem[] = [
   { id: "dashboard", label: "Dashboard", href: "/dashboard", icon: LayoutDashboard, accent: "primary" },

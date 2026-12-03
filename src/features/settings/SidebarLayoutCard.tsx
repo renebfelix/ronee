@@ -118,7 +118,7 @@ export function SidebarLayoutCard() {
 
       <p className={styles.note}>
         Arraste os módulos (ou use as setas) para mudar a ordem e levar de um bloco para outro. Blocos vazios não aparecem
-        no menu, e os módulos “Em breve” ficam sempre no fim.
+        no menu.
       </p>
 
       <div className={styles.blocks}>

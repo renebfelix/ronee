@@ -8,8 +8,7 @@ import { NAVIGATION, type NavItem, type NavSection } from "@/config/navigation";
 
 /**
  * Organização do menu lateral, salva em `users/{uid}/modules/settings` → { sidebar: { blocks } }.
- * Cada bloco tem um título opcional e a ordem dos módulos. Os módulos "Em breve" não entram aqui:
- * continuam numa seção automática no fim do menu.
+ * Cada bloco tem um título opcional e a ordem dos módulos. Os módulos "Em breve" não aparecem no menu.
  */
 export interface SidebarBlock {
   id: string;
@@ -24,7 +23,6 @@ export interface SidebarLayout {
 /** Módulos disponíveis, na ordem padrão. */
 export const AVAILABLE_MODULES: NavItem[] = NAVIGATION.filter((s) => !s.title).flatMap((s) => s.items);
 const MODULE_BY_ID = Object.fromEntries(AVAILABLE_MODULES.map((m) => [m.id, m]));
-const COMING_SOON = NAVIGATION.filter((s) => s.title);
 
 export const newBlockId = () => Math.random().toString(36).slice(2, 10);
 
@@ -48,14 +46,11 @@ export function normalizeSidebar(saved: Partial<SidebarLayout> | null | undefine
   return { blocks };
 }
 
-/** Seções prontas para o menu: blocos do usuário (sem os vazios) + "Em breve". */
+/** Seções prontas para o menu: blocos do usuário (sem os vazios). */
 export function sidebarSections(layout: SidebarLayout): NavSection[] {
-  return [
-    ...layout.blocks
-      .filter((b) => b.items.length > 0)
-      .map((b) => ({ title: b.title.trim() || undefined, items: b.items.map((id) => MODULE_BY_ID[id]) })),
-    ...COMING_SOON,
-  ];
+  return layout.blocks
+    .filter((b) => b.items.length > 0)
+    .map((b) => ({ title: b.title.trim() || undefined, items: b.items.map((id) => MODULE_BY_ID[id]) }));
 }
 
 const cacheKey = (uid: string) => `ronee:sidebar:${uid}`;
