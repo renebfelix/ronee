@@ -1,14 +1,14 @@
 "use client";
 
 import { useEffect, useMemo, useRef, useState, type RefObject } from "react";
-import { ArrowLeftRight, Check, ChevronDown, Eye, EyeOff, FileSpreadsheet, Plus, Search, Settings, SlidersHorizontal, X } from "lucide-react";
+import { ArrowLeftRight, Check, ChevronDown, Download, Eye, EyeOff, FileImage, FileSpreadsheet, FileText, Plus, Search, Settings, SlidersHorizontal, X, type LucideIcon } from "lucide-react";
 import { PageHeader } from "@/components/layout";
 import { Button, Card, IconButton } from "@/components/ui";
 import { cn } from "@/lib/utils/cn";
 import { useFinance } from "./data/FinanceDataProvider";
 import { ME_ID, SETTINGS_ID, type FrequencyType, type Occurrence, type Transaction, type TransactionType } from "./lib/types";
-import { addDays, addMonths, dateInMonth, diffDays, monthOf, todayStr } from "./lib/finance";
-import { brl, byName, dateBR, monthLabel } from "./lib/format";
+import { addDays, addMonths, dateInMonth, diffDays, monthOf, occTotals, todayStr } from "./lib/finance";
+import { brl, byName, dateBR } from "./lib/format";
 import { exportOccurrences } from "./lib/exportSheet";
 import { Field, FieldGroup, MonthPicker, Segmented, ui } from "./components/kit";
 import { TxList, nextTxSort, sortTx, type TxSort } from "./components/TxList";
@@ -146,9 +146,8 @@ export function TransactionsView() {
   );
 
   // Com um responsável filtrado, os totais somam só a parte dele em cada lançamento.
-  const share = (o: Occurrence) => (fResp ? (o.splits.find((s) => s.responsibleId === fResp)?.amount ?? 0) : o.amount);
-  const inc = items.filter((o) => o.tx.type === "INCOME").reduce((s, o) => s + share(o), 0);
-  const exp = items.filter((o) => o.tx.type === "EXPENSE").reduce((s, o) => s + share(o), 0);
+  // Valores já liquidados saem das saídas e entram nas entradas.
+  const { inc, exp, result } = occTotals(items, fResp || undefined);
   const respLabel = fResp === ME_ID ? "sua parte" : fResp ? `parte de ${d.respName(fResp)}` : "";
 
   // Exportação: com filtros ativos, oferece exportar o recorte filtrado ou o mês inteiro.
@@ -220,18 +219,42 @@ export function TransactionsView() {
     setFTo("");
   };
 
-  const doExport = async (filtered: boolean) => {
+  type ExportFormat = "xlsx" | "png" | "pdf";
+  // Com filtros, escolhe o recorte no menu; sem filtros, exporta o mês inteiro.
+  const [exportScope, setExportScope] = useState<"filtered" | "all">("filtered");
+  const exportFiltered = filterLabels.length > 0 && exportScope === "filtered";
+  const exportItems = exportFiltered ? items : allMonth;
+  const doExport = async (format: ExportFormat) => {
     setExportOpen(false);
     setExporting(true);
+    const fileName = `lancamentos-${ym}${exportFiltered ? "-filtrado" : ""}`;
     try {
-      await exportOccurrences(d, {
-        fileName: `lancamentos-${ym}${filtered && filterLabels.length ? "-filtrado" : ""}`,
-        items: filtered ? items : allMonth,
-      });
+      if (format === "xlsx") {
+        await exportOccurrences(d, { fileName, items: exportItems });
+      } else {
+        const opts = {
+          fileName,
+          ym,
+          items: exportItems,
+          // Igual à tela: com um responsável filtrado, vale só a parte dele.
+          resp: exportFiltered && fResp ? fResp : undefined,
+          filters: exportFiltered ? filterLabels : [],
+          note: exportFiltered && respLabel ? `Valores considerando só a ${respLabel}.` : undefined,
+        };
+        const { exportStatementPdf, exportStatementPng } = await import("./lib/exportStatement");
+        await (format === "png" ? exportStatementPng : exportStatementPdf)(d, opts);
+      }
+    } catch {
+      window.alert("Não foi possível exportar. Tente de novo.");
     } finally {
       setExporting(false);
     }
   };
+  const EXPORT_FORMATS: { format: ExportFormat; icon: LucideIcon; label: string; hint: string }[] = [
+    { format: "pdf", icon: FileText, label: "PDF", hint: "Fatura em A4, pronta para imprimir ou enviar" },
+    { format: "png", icon: FileImage, label: "Imagem (PNG)", hint: "Fatura em uma imagem, boa para mandar no WhatsApp" },
+    { format: "xlsx", icon: FileSpreadsheet, label: "Planilha (Excel)", hint: "Lançamentos e resumo por responsável" },
+  ];
 
   return (
     <>
@@ -245,45 +268,54 @@ export function TransactionsView() {
             <Button icon={Plus} onClick={() => setModal({ open: true, editing: null, type: "EXPENSE" })}>
               Lançamento
             </Button>
-            {filterLabels.length === 0 ? (
-              <Button variant="outline" icon={FileSpreadsheet} loading={exporting} disabled={allMonth.length === 0} onClick={() => doExport(false)}>
-              </Button>
-            ) : (
-              <div className={styles.dropdown} ref={exportRef}>
-                <Button
-                  variant="outline"
-                  icon={FileSpreadsheet}
-                  iconRight={ChevronDown}
-                  loading={exporting}
-                  onClick={() => setExportOpen((o) => !o)}
-                  aria-expanded={exportOpen}
-                  aria-haspopup="menu"
-                >
-                </Button>
-                {exportOpen && (
-                  <div className={cn(styles.panel, styles.panelMenu)} role="menu">
-                    <button type="button" role="menuitem" className={styles.menuitem} onClick={() => doExport(true)} disabled={items.length === 0}>
-                      <strong>Com os filtros aplicados</strong>
-                      <span>
-                        {items.length} lançamento(s) · {filterLabels.join(" · ")}
-                      </span>
-                    </button>
+            <div className={styles.dropdown} ref={exportRef}>
+              <Button
+                variant="outline"
+                icon={Download}
+                iconRight={ChevronDown}
+                loading={exporting}
+                disabled={allMonth.length === 0}
+                onClick={() => setExportOpen((o) => !o)}
+                aria-expanded={exportOpen}
+                aria-haspopup="menu"
+                aria-label="Exportar"
+                title="Exportar"
+              />
+              {exportOpen && (
+                <div className={cn(styles.panel, styles.panelMenu)} role="menu">
+                  {filterLabels.length > 0 && (
+                    <div className={styles.exportScope}>
+                      <Segmented
+                        label="O que exportar"
+                        value={exportScope}
+                        onChange={setExportScope}
+                        options={[
+                          { value: "filtered", label: `Com filtros (${items.length})` },
+                          { value: "all", label: `Mês completo (${allMonth.length})` },
+                        ]}
+                      />
+                      {exportFiltered && <span>{filterLabels.join(" · ")}</span>}
+                    </div>
+                  )}
+                  {EXPORT_FORMATS.map(({ format, icon: Icon, label, hint }) => (
                     <button
+                      key={format}
                       type="button"
                       role="menuitem"
-                      className={styles.menuitem}
-                      onClick={() => doExport(false)}
-                      disabled={allMonth.length === 0}
+                      className={cn(styles.menuitem, styles.menuitemIcon)}
+                      onClick={() => doExport(format)}
+                      disabled={exportItems.length === 0}
                     >
-                      <strong>Mês completo, sem filtros</strong>
-                      <span>
-                        {allMonth.length} lançamento(s) de {monthLabel(ym)}
+                      <Icon size={18} aria-hidden />
+                      <span className={styles.menuitemText}>
+                        <strong>{label}</strong>
+                        <span>{hint}</span>
                       </span>
                     </button>
-                  </div>
-                )}
-              </div>
-            )}
+                  ))}
+                </div>
+              )}
+            </div>
             <IconButton icon={Settings} label="Configurações" variant="outline" onClick={() => setSettingsOpen(true)} />
           </>
         }
@@ -420,19 +452,6 @@ export function TransactionsView() {
           </div>
         </div>
 
-        <div className={styles.totals}>
-          <span>
-            Entradas <strong className={styles.in}>{brl(inc)}</strong>
-          </span>
-          <span>
-            Saídas <strong className={styles.out}>{brl(exp)}</strong>
-          </span>
-          <span>
-            Resultado <strong>{brl(inc - exp)}</strong>
-          </span>
-          {respLabel && <span className={styles.note}>Totais considerando só a {respLabel}.</span>}
-        </div>
-
         {budget > 0 ? (
           <div className={styles.budget}>
             <div className={styles.budgetInfo}>
@@ -509,6 +528,19 @@ export function TransactionsView() {
           }
           emptyText="Nenhum lançamento com esses filtros neste mês."
         />
+
+        <div className={styles.totals}>
+          <span>
+            Entradas <strong className={styles.in}>{brl(inc)}</strong>
+          </span>
+          <span>
+            Saídas <strong className={styles.out}>{brl(exp)}</strong>
+          </span>
+          <span>
+            Resultado <strong>{brl(result)}</strong>
+          </span>
+          {respLabel && <span className={styles.note}>Totais considerando só a {respLabel}.</span>}
+        </div>
       </Card>
 
       <TransactionModal

@@ -283,3 +283,36 @@ export function settleInfo(splits: ResponsibleSplit[]) {
     others.length === 0 ? 'NONE' : paid === others.length ? 'DONE' : paid === 0 ? 'PENDING' : 'PARTIAL';
   return { state, paid, total: others.length };
 }
+
+/** Valor do lançamento; com um responsável, só a parte dele. */
+export const shareOf = (o: Occurrence, resp?: string) =>
+  resp ? (o.splits.find((s) => s.responsibleId === resp)?.amount ?? 0) : o.amount;
+
+/** Parte de uma despesa já liquidada (paga de volta pelos outros responsáveis); com um responsável, só a dele. */
+export const settledOf = (o: Occurrence, resp?: string) =>
+  o.tx.type !== 'EXPENSE'
+    ? 0
+    : o.splits
+        .filter((s) => s.responsibleId !== ME_ID && s.isPaid && (!resp || s.responsibleId === resp))
+        .reduce((sum, s) => sum + s.amount, 0);
+
+/**
+ * Totais do bloco "Entradas, Saídas e Resultado": em despesas, o que já foi liquidado sai das saídas
+ * e entra nas entradas. Cobranças não somam (são valores a receber, não receita nem gasto).
+ * O resultado é o real (entradas menos a despesa inteira), sem contar o liquidado duas vezes.
+ */
+export function occTotals(items: Occurrence[], resp?: string) {
+  let inc = 0;
+  let exp = 0;
+  let settledTotal = 0;
+  for (const o of items) {
+    if (o.tx.type === 'INCOME') inc += shareOf(o, resp);
+    else if (o.tx.type === 'EXPENSE') {
+      const settled = settledOf(o, resp);
+      exp += shareOf(o, resp) - settled;
+      inc += settled;
+      settledTotal += settled;
+    }
+  }
+  return { inc, exp, result: inc - exp - settledTotal };
+}

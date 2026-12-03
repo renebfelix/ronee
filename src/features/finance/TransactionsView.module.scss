@@ -219,3 +219,39 @@
   gap: $space-2;
   margin-left: auto;
 }
+
+/* ---------- menu de exportação (PDF, PNG, Excel) ---------- */
+.exportScope {
+  display: flex;
+  flex-direction: column;
+  gap: $space-1;
+  padding: $space-2 $space-2 $space-3;
+  margin-bottom: $space-1;
+  border-bottom: 1px solid var(--color-border);
+
+  > span {
+    font-size: $font-xs;
+    color: var(--color-text-muted);
+  }
+}
+
+.menuitemIcon {
+  flex-direction: row;
+  align-items: center;
+  gap: $space-3;
+
+  > svg {
+    flex-shrink: 0;
+    color: var(--color-primary);
+  }
+}
+
+.menuitemText {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+
+  strong {
+    font-size: $font-sm;
+  }
+}

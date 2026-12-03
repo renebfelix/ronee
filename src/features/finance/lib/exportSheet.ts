@@ -1,4 +1,5 @@
 import type { Borders, Fill } from 'exceljs';
+import { occTotals } from './finance';
 import { Category, ME_ID, Occurrence, Transaction } from './types';
 
 export interface ExportContext {
@@ -61,8 +62,8 @@ export async function exportOccurrences(ctx: ExportContext, opts: ExportOptions)
   });
   const headerRow = header.number;
 
-  let inc = 0;
-  let exp = 0;
+  // Totais como na tela: o que já foi liquidado sai das saídas e entra nas entradas.
+  const { inc, exp, result } = occTotals(opts.items);
   const perResp = new Map<string, { name: string; total: number; paid: number; pending: number; count: number }>();
 
   opts.items.forEach((o, i) => {
@@ -70,8 +71,6 @@ export async function exportOccurrences(ctx: ExportContext, opts: ExportOptions)
     // entradas/saídas (não é receita nem gasto meu); conta só no resumo por responsável.
     const isCharge = o.tx.type === 'CHARGE';
     const isInc = o.tx.type === 'INCOME' || isCharge;
-    if (o.tx.type === 'INCOME') inc += o.amount;
-    else if (!isCharge) exp += o.amount;
     const splits = o.splits.length ? o.splits : [{ responsibleId: ME_ID, amount: o.amount, isPaid: false }];
 
     if (o.tx.type !== 'INCOME') {
@@ -119,7 +118,7 @@ export async function exportOccurrences(ctx: ExportContext, opts: ExportOptions)
   const totals: [string, number, string][] = [
     ['Entradas', inc, IN],
     ['Saídas', -exp, OUT],
-    ['Resultado', inc - exp, inc - exp >= 0 ? IN : OUT],
+    ['Resultado', result, result >= 0 ? IN : OUT],
   ];
   for (const [label, value, color] of totals) {
     const r = ws.addRow([]);
