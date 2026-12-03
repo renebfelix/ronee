@@ -5,13 +5,16 @@ import {
   CheckCheck,
   CircleDollarSign,
   ClipboardPlus,
+  FolderTree,
   ListPlus,
   PackageSearch,
   Plus,
   ShoppingBasket,
   ShoppingCart,
+  Star,
   Store,
   Tag,
+  Trash2,
   TrendingUp,
   X,
 } from "lucide-react";
@@ -19,18 +22,23 @@ import { PageHeader } from "@/components/layout";
 import { Badge, Button, Card, EmptyState, IconButton, Modal } from "@/components/ui";
 import { getNavSubItem } from "@/config/navigation";
 import { cn } from "@/lib/utils/cn";
-import { ErrorText, Field, FieldGroup, Segmented, ui } from "@/features/finance/components/kit";
+import { ConfirmModal, ErrorText, Field, FieldGroup, Segmented, ui } from "@/features/finance/components/kit";
 import { brl } from "@/features/finance/lib/format";
 import { useShopping } from "./data/ShoppingDataProvider";
 import { findVariant, matches, PRICE_TYPES, TEMP_GROUP, todayKey, UNITS, variantLabel } from "./lib/shopping";
-import type { ListItem, PriceType, Product, PurchaseItem } from "./lib/types";
+import type { ListItem, ListTab, PriceType, Product, PurchaseItem } from "./lib/types";
 import { ProductThumb, SearchInput, VariantSelect } from "./components/parts";
 import styles from "./components/Shopping.module.scss";
 
 export function ShoppingListView() {
   const s = useShopping();
   const { label, icon } = getNavSubItem("shopping-list");
-  const items = s.listItems;
+  // Aba aberta: a escolhida (se ainda existir) ou a padrão.
+  const [selectedTab, setSelectedTab] = useState<string>();
+  const activeTab = s.tabs.some((t) => t.id === selectedTab) ? selectedTab : s.defaultTabId;
+  const items = activeTab ? s.listItems.filter((i) => s.tabOf(i) === activeTab) : s.listItems;
+  const tabCount = (id: string) => s.listItems.filter((i) => s.tabOf(i) === id).length;
+  const [managingTabs, setManagingTabs] = useState(false);
   const [adding, setAdding] = useState(false);
   const [addingTemp, setAddingTemp] = useState(false);
   // `inCart` = valor inicial do "foi para o carrinho?".
@@ -43,7 +51,12 @@ export function ShoppingListView() {
     .filter((i) => i.temp)
     .map((i) => ({ id: i.id, name: i.name ?? "Item", unit: i.unit ?? UNITS[0], categoryId: TEMP_GROUP }));
   const inList = [...s.products.filter((p) => itemOf(p.id)), ...tempProducts];
+  // Tudo o que não está na aba ativa; um produto que está em outra aba é movido para a ativa ao adicionar.
   const available = s.products.filter((p) => !itemOf(p.id));
+  const otherTabName = (productId: string) => {
+    const it = s.listItems.find((i) => i.id === productId);
+    return it ? s.tabs.find((t) => t.id === s.tabOf(it))?.name : undefined;
+  };
 
   const groupMap = new Map<string, Product[]>();
   inList.forEach((p) => {
@@ -65,7 +78,7 @@ export function ShoppingListView() {
   const inCart = inList.filter((p) => itemOf(p.id)?.checked);
 
   const add = (p: Product, quantity: number, variantId: string | null) =>
-    s.setListItem(p.id, { checked: false, quantity, variantId });
+    s.setListItem(p.id, { checked: false, quantity, variantId, ...(activeTab && { tabId: activeTab }) });
 
   const toggle = async (p: Product) => {
     const it = itemOf(p.id)!;
@@ -88,13 +101,35 @@ export function ShoppingListView() {
         <Button variant="outline" icon={ClipboardPlus} onClick={() => setAddingTemp(true)} title="Item comprado pontualmente, sem cadastro nos produtos">
           Item avulso
         </Button>
+        <Button variant="ghost" icon={FolderTree} onClick={() => setManagingTabs(true)} title="Separe a lista em abas (ex.: Alimentação, Casa, Pessoais)">
+          {s.tabs.length ? "Abas" : "Criar abas"}
+        </Button>
       </div>
+
+      {s.tabs.length > 0 && (
+        <div className={styles.listTabs} role="tablist" aria-label="Abas da lista">
+          {s.tabs.map((t) => (
+            <button
+              key={t.id}
+              type="button"
+              role="tab"
+              aria-selected={activeTab === t.id}
+              className={cn(styles.listTab, activeTab === t.id && styles.listTabOn)}
+              onClick={() => setSelectedTab(t.id)}
+            >
+              {t.id === s.defaultTabId && <Star size={13} aria-label="Aba padrão" />}
+              {t.name}
+              <span className={styles.listTabCount}>{tabCount(t.id)}</span>
+            </button>
+          ))}
+        </div>
+      )}
 
       {inList.length === 0 ? (
         <EmptyState
           icon={ShoppingBasket}
-          title="Lista vazia"
-          description="Nenhum item na lista. Adicione produtos cadastrados ou um item avulso."
+          title={activeTab ? "Aba vazia" : "Lista vazia"}
+          description={`Nenhum item ${activeTab ? "nesta aba" : "na lista"}. Adicione produtos cadastrados ou um item avulso.`}
         />
       ) : (
         <>
@@ -229,13 +264,13 @@ export function ShoppingListView() {
         />
       )}
 
-      {adding && <AddModal available={available} onAdd={add} onClose={() => setAdding(false)} />}
+      {adding && <AddModal available={available} otherTabName={otherTabName} onAdd={add} onClose={() => setAdding(false)} />}
 
       {addingTemp && (
         <TempItemModal
           onClose={() => setAddingTemp(false)}
           onSave={async (data) => {
-            await s.addTempItem(data);
+            await s.addTempItem({ ...data, ...(activeTab && { tabId: activeTab }) });
             setAddingTemp(false);
           }}
         />
@@ -246,18 +281,142 @@ export function ShoppingListView() {
           product={pricing.product}
           item={itemOf(pricing.product.id)}
           initialInCart={pricing.inCart}
+          tabId={activeTab}
           onClose={() => setPricing(null)}
-          onSave={async ({ price, priceType, quantity, variantId, inCart }) => {
-            await s.setListItem(pricing.product.id, { price, priceType, quantity, variantId, checked: inCart });
+          onSave={async ({ price, priceType, quantity, variantId, inCart, tabId }) => {
+            await s.setListItem(pricing.product.id, { price, priceType, quantity, variantId, checked: inCart, ...(tabId && { tabId }) });
             setPricing(null);
           }}
         />
       )}
+
+      {managingTabs && <TabsModal onClose={() => setManagingTabs(false)} />}
     </>
   );
 }
 
 /* ------------------------------------------------------------------ */
+
+const TAB_SUGGESTIONS = ["Alimentação", "Casa", "Pessoais", "Limpeza", "Farmácia", "Pet"];
+const sameName = (a: string, b: string) => a.trim().toLocaleLowerCase("pt-BR") === b.trim().toLocaleLowerCase("pt-BR");
+
+/** Cria, renomeia e exclui abas da lista e define a aba padrão. */
+function TabsModal({ onClose }: { onClose: () => void }) {
+  const s = useShopping();
+  const [name, setName] = useState("");
+  const [error, setError] = useState<string | null>(null);
+  const [removing, setRemoving] = useState<ListTab | null>(null);
+  const suggestions = TAB_SUGGESTIONS.filter((n) => !s.tabs.some((t) => sameName(t.name, n)));
+
+  const run = async (fn: () => Promise<void>) => {
+    setError(null);
+    try {
+      await fn();
+    } catch {
+      setError("Não foi possível salvar. Verifique sua conexão e tente de novo.");
+    }
+  };
+  const create = (n: string) =>
+    run(async () => {
+      const v = n.trim();
+      if (!v) return;
+      if (s.tabs.some((t) => sameName(t.name, v))) return setError("Já existe uma aba com esse nome.");
+      await s.addTab(v);
+      setName("");
+    });
+  const rename = (t: ListTab, n: string) =>
+    run(async () => {
+      const v = n.trim();
+      if (!v || v === t.name) return;
+      if (s.tabs.some((o) => o.id !== t.id && sameName(o.name, v))) return setError("Já existe uma aba com esse nome.");
+      await s.renameTab(t.id, v);
+    });
+
+  return (
+    <Modal
+      open
+      onClose={onClose}
+      title="Abas da lista"
+      footer={
+        <Button variant="ghost" onClick={onClose}>
+          Fechar
+        </Button>
+      }
+    >
+      <div className={ui.stack}>
+        <p className={styles.muted}>
+          Separe a lista em abas. A aba padrão (<Star size={12} aria-hidden />) abre primeiro e recebe os itens sem aba.
+        </p>
+        {s.tabs.length > 0 && (
+          <ul className={styles.tabEditList}>
+            {s.tabs.map((t) => {
+              const isDefault = t.id === s.defaultTabId;
+              return (
+                <li key={t.id}>
+                  <IconButton
+                    icon={Star}
+                    size="sm"
+                    variant={isDefault ? "primary" : undefined}
+                    label={isDefault ? `${t.name} é a aba padrão` : `Tornar ${t.name} a aba padrão`}
+                    onClick={() => !isDefault && run(() => s.setDefaultTab(t.id))}
+                  />
+                  <input
+                    className={ui.input}
+                    defaultValue={t.name}
+                    aria-label={`Nome da aba ${t.name}`}
+                    onBlur={(e) => rename(t, e.target.value)}
+                    onKeyDown={(e) => e.key === "Enter" && e.currentTarget.blur()}
+                  />
+                  <IconButton icon={Trash2} size="sm" label={`Excluir aba ${t.name}`} onClick={() => setRemoving(t)} />
+                </li>
+              );
+            })}
+          </ul>
+        )}
+        <form
+          className={styles.tabCreate}
+          onSubmit={(e) => {
+            e.preventDefault();
+            create(name);
+          }}
+        >
+          <input className={ui.input} placeholder="Nova aba (ex.: Alimentação)" value={name} onChange={(e) => setName(e.target.value)} autoFocus />
+          <Button type="submit" icon={Plus} disabled={!name.trim()}>
+            Criar
+          </Button>
+        </form>
+        {suggestions.length > 0 && (
+          <div className={styles.tabSuggestions}>
+            <small className={styles.muted}>Sugestões:</small>
+            {suggestions.map((n) => (
+              <button key={n} type="button" className={styles.tabChip} onClick={() => create(n)}>
+                <Plus size={12} aria-hidden /> {n}
+              </button>
+            ))}
+          </div>
+        )}
+        {error && <ErrorText>{error}</ErrorText>}
+      </div>
+      <ConfirmModal
+        open={!!removing}
+        title="Excluir aba"
+        text={
+          removing
+            ? s.tabs.length > 1
+              ? `Excluir “${removing.name}”? Os itens dela vão para a aba padrão.`
+              : `Excluir “${removing.name}”? A lista volta a ficar sem abas (os itens continuam nela).`
+            : ""
+        }
+        onClose={() => setRemoving(null)}
+        onConfirm={() => {
+          const t = removing!;
+          setRemoving(null);
+          run(() => s.removeTab(t.id));
+        }}
+      />
+    </Modal>
+  );
+}
 
 /** Modal com rodapé Cancelar/Salvar ligado a um <form> (Enter também envia). */
 function FormModal({
@@ -324,10 +483,13 @@ const positive = (v: string) => v !== "" && Number.isFinite(Number(v)) && Number
 
 function AddModal({
   available,
+  otherTabName,
   onAdd,
   onClose,
 }: {
   available: Product[];
+  /** Aba em que o produto já está (quando está em outra aba). */
+  otherTabName: (productId: string) => string | undefined;
   onAdd: (p: Product, quantity: number, variantId: string | null) => Promise<void>;
   onClose: () => void;
 }) {
@@ -339,7 +501,7 @@ function AddModal({
       {s.products.length === 0 ? (
         <p className={styles.muted}>Nenhum produto cadastrado ainda. Cadastre-os em Produtos.</p>
       ) : available.length === 0 ? (
-        <p className={styles.muted}>Todos os produtos já estão na lista.</p>
+        <p className={styles.muted}>Todos os produtos já estão {s.tabs.length ? "nesta aba" : "na lista"}.</p>
       ) : (
         <>
           <SearchInput value={search} onChange={setSearch} autoFocus />
@@ -348,7 +510,7 @@ function AddModal({
           ) : (
             <ul className={styles.list}>
               {found.map((p) => (
-                <AddListRow key={p.id} product={p} onAdd={onAdd} />
+                <AddListRow key={p.id} product={p} inTab={otherTabName(p.id)} onAdd={onAdd} />
               ))}
             </ul>
           )}
@@ -358,7 +520,15 @@ function AddModal({
   );
 }
 
-function AddListRow({ product, onAdd }: { product: Product; onAdd: (p: Product, quantity: number, variantId: string | null) => Promise<void> }) {
+function AddListRow({
+  product,
+  inTab,
+  onAdd,
+}: {
+  product: Product;
+  inTab?: string;
+  onAdd: (p: Product, quantity: number, variantId: string | null) => Promise<void>;
+}) {
   const [qty, setQty] = useState("1");
   const [variantId, setVariantId] = useState<string | null>(product.variants?.length === 1 ? product.variants[0].id : null);
   const [busy, setBusy] = useState(false);
@@ -369,7 +539,10 @@ function AddListRow({ product, onAdd }: { product: Product; onAdd: (p: Product, 
         <span className={styles.name}>
           <span>{product.name}</span>
         </span>
-        <span className={styles.meta}>{product.unit}</span>
+        <span className={styles.meta}>
+          {product.unit}
+          {inTab && <Badge tone="info">{`Em ${inTab}`}</Badge>}
+        </span>
         <VariantSelect className={styles.variantSelect} product={product} value={variantId} onChange={setVariantId} />
       </div>
       <input
@@ -442,15 +615,26 @@ function PriceModal({
   product,
   item,
   initialInCart,
+  tabId: initialTab,
   onClose,
   onSave,
 }: {
   product: Product;
   item?: ListItem;
   initialInCart: boolean;
+  tabId?: string;
   onClose: () => void;
-  onSave: (data: { price: number | null; priceType: PriceType; quantity: number; variantId: string | null; inCart: boolean }) => Promise<void>;
+  onSave: (data: {
+    price: number | null;
+    priceType: PriceType;
+    quantity: number;
+    variantId: string | null;
+    inCart: boolean;
+    tabId?: string;
+  }) => Promise<void>;
 }) {
+  const s = useShopping();
+  const [tabId, setTabId] = useState(initialTab);
   const [price, setPrice] = useState(item?.price != null ? String(item.price) : "");
   const [priceType, setPriceType] = useState<PriceType>(item?.priceType ?? "unit");
   const [qty, setQty] = useState(String(item?.quantity ?? 1));
@@ -463,8 +647,19 @@ function PriceModal({
       submitLabel="Salvar"
       canSubmit={positive(qty) && priceOk}
       onClose={onClose}
-      onSubmit={() => onSave({ price: price === "" ? null : Number(price), priceType, quantity: Number(qty), variantId, inCart })}
+      onSubmit={() => onSave({ price: price === "" ? null : Number(price), priceType, quantity: Number(qty), variantId, inCart, tabId })}
     >
+      {s.tabs.length > 1 && (
+        <Field label="Aba">
+          <select className={ui.select} value={tabId} onChange={(e) => setTabId(e.target.value)}>
+            {s.tabs.map((t) => (
+              <option key={t.id} value={t.id}>
+                {t.name}
+              </option>
+            ))}
+          </select>
+        </Field>
+      )}
       {!!product.variants?.length && (
         <Field label="Marca e tamanho">
           <VariantSelect product={product} value={variantId} onChange={setVariantId} />

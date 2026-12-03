@@ -21,21 +21,22 @@ import { useAuth } from "@/components/providers";
 import { Alert, Spinner } from "@/components/ui";
 import { getDb } from "@/lib/firebase";
 import { monthKey, monthShortLabel, shiftMonth, sortByName } from "../lib/shopping";
-import type { ListItem, PricePoint, PriceRecord, Product, Purchase, PurchaseItem, ShoppingCategory } from "../lib/types";
+import type { ListItem, ListTab, PricePoint, PriceRecord, Product, Purchase, PurchaseItem, ShoppingCategory } from "../lib/types";
 
 /**
  * Dados em `users/{uid}/modules/shopping/...`:
  * - `categories/{id}` → { name }
  * - `products/{id}` → { name, unit, categoryId, imageUrl, variants[] }
- * - `list/{productId}` → { checked, price, priceType, quantity, variantId } (ou item avulso): a lista
+ * - `tabs/{id}` → { name, order, isDefault } (abas da lista: Alimentação, Casa...)
+ * - `list/{productId}` → { checked, price, priceType, quantity, variantId, tabId } (ou item avulso): a lista
  *   de compras é uma só, sem mês. O mês só existe na compra finalizada (tirado da data da compra).
  * - `purchases/{id}` → { store, date, month, total, items[] } (compra finalizada)
  * - `lists/{YYYY-MM}/items/{id}` → formato antigo (uma lista por mês). Só é lido para migrar os itens
  *   para `list` (uma vez, marcado por `listMigrated` no documento do módulo) e para o histórico de preços.
  * - `priceRecords/{id}` → { productId, purchaseId, store, date, price, ... } (preço por mercado/data)
  */
-type Col = "categories" | "products" | "purchases" | "priceRecords" | "list";
-const COLS: Col[] = ["categories", "products", "purchases", "priceRecords", "list"];
+type Col = "categories" | "products" | "purchases" | "priceRecords" | "list" | "tabs";
+const COLS: Col[] = ["categories", "products", "purchases", "priceRecords", "list", "tabs"];
 
 export type SaveProductInput = Omit<Product, "id"> & { id?: string };
 
@@ -59,6 +60,17 @@ export interface ShoppingData {
   lastPrice: Map<string, number>;
   /** Itens da lista de compras (lista única). */
   listItems: ListItem[];
+  /** Abas da lista, na ordem de exibição (vazio = lista sem abas). */
+  tabs: ListTab[];
+  /** Aba padrão (undefined se não há abas). */
+  defaultTabId?: string;
+  /** Aba em que o item aparece (a padrão quando não tem ou a aba foi excluída). */
+  tabOf: (item: ListItem) => string | undefined;
+  addTab: (name: string) => Promise<void>;
+  renameTab: (id: string, name: string) => Promise<void>;
+  setDefaultTab: (id: string) => Promise<void>;
+  /** Exclui a aba e move os itens dela para a aba padrão restante. */
+  removeTab: (id: string) => Promise<void>;
   /** Mercados já usados (para sugerir ao finalizar). */
   stores: string[];
   categoryName: (id?: string) => string;
@@ -72,7 +84,7 @@ export interface ShoppingData {
 
   setListItem: (id: string, data: Partial<Omit<ListItem, "id">>) => Promise<void>;
   removeListItem: (id: string) => Promise<void>;
-  addTempItem: (data: { name: string; unit: string; quantity: number }) => Promise<void>;
+  addTempItem: (data: { name: string; unit: string; quantity: number; tabId?: string }) => Promise<void>;
   /** Preços registrados nas listas dos últimos meses (antes de existir o histórico por mercado). */
   getPriceHistory: (productId: string, months?: number) => Promise<PricePoint[]>;
 
@@ -89,8 +101,9 @@ interface Raw {
   purchases: Purchase[];
   priceRecords: PriceRecord[];
   list: ListItem[];
+  tabs: ListTab[];
 }
-const EMPTY: Raw = { categories: [], products: [], purchases: [], priceRecords: [], list: [] };
+const EMPTY: Raw = { categories: [], products: [], purchases: [], priceRecords: [], list: [], tabs: [] };
 
 /** Dados da Lista de compras em tempo real. Envolve todas as rotas em /compras. */
 export function ShoppingDataProvider({ children }: { children: ReactNode }) {
@@ -150,6 +163,15 @@ export function ShoppingDataProvider({ children }: { children: ReactNode }) {
   // Registros ordenados por data: o último preço sobrescreve.
   const lastPrice = useMemo(() => new Map(priceRecords.map((r) => [r.productId, r.price])), [priceRecords]);
   const listItems = raw.list;
+  const tabs = useMemo(
+    () => [...raw.tabs].sort((a, b) => (a.order ?? 0) - (b.order ?? 0) || a.name.localeCompare(b.name, "pt-BR")),
+    [raw.tabs],
+  );
+  const defaultTabId = (tabs.find((t) => t.isDefault) ?? tabs[0])?.id;
+  const tabOf = useCallback(
+    (item: ListItem) => (item.tabId && tabs.some((t) => t.id === item.tabId) ? item.tabId : defaultTabId),
+    [tabs, defaultTabId],
+  );
   const stores = useMemo(
     () => [...new Set(purchases.map((p) => p.store))].sort((a, b) => a.localeCompare(b, "pt-BR")),
     [purchases],
@@ -177,6 +199,29 @@ export function ShoppingDataProvider({ children }: { children: ReactNode }) {
       lastPrice,
       listItems,
       stores,
+      tabs,
+      defaultTabId,
+      tabOf,
+      addTab: async (name) => {
+        const order = tabs.reduce((m, t) => Math.max(m, t.order ?? 0), 0) + 1;
+        // A primeira aba já nasce padrão: os itens atuais (sem aba) passam a aparecer nela.
+        await addDoc(col("tabs"), { name, order, isDefault: tabs.length === 0 });
+      },
+      renameTab: (id, name) => updateDoc(ref("tabs", id), { name }),
+      setDefaultTab: async (id) => {
+        const batch = writeBatch(getDb());
+        tabs.forEach((t) => batch.update(ref("tabs", t.id), { isDefault: t.id === id }));
+        await batch.commit();
+      },
+      removeTab: async (id) => {
+        const rest = tabs.filter((t) => t.id !== id);
+        const target = (rest.find((t) => t.isDefault) ?? rest[0])?.id ?? null;
+        const batch = writeBatch(getDb());
+        listItems.filter((i) => tabOf(i) === id).forEach((i) => batch.update(ref("list", i.id), { tabId: target }));
+        if (target && !rest.some((t) => t.isDefault)) batch.update(ref("tabs", target), { isDefault: true });
+        batch.delete(ref("tabs", id));
+        await batch.commit();
+      },
       categoryName: (id) => categories.find((c) => c.id === id)?.name ?? "Sem categoria",
 
       addCategory: async (name) => {
@@ -238,7 +283,7 @@ export function ShoppingDataProvider({ children }: { children: ReactNode }) {
         await batch.commit();
       },
     }),
-    [categories, products, purchases, priceRecords, lastPrice, listItems, stores, col, ref, getPriceHistory],
+    [categories, products, purchases, priceRecords, lastPrice, listItems, stores, tabs, defaultTabId, tabOf, col, ref, getPriceHistory],
   );
 
   if (error) {

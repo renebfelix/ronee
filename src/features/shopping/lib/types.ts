@@ -3,6 +3,15 @@ export interface ShoppingCategory {
   name: string;
 }
 
+/** Aba da lista de compras (ex.: Alimentação, Casa, Pessoais). */
+export interface ListTab {
+  id: string;
+  name: string;
+  order: number;
+  /** Aba aberta por padrão (e que recebe itens sem aba). */
+  isDefault?: boolean;
+}
+
 /** Marca e tamanho de um produto (ex.: "Camil - 5 kg"). */
 export interface Variant {
   id: string;
@@ -35,6 +44,8 @@ export interface ListItem {
   quantity?: number;
   /** Marca/tamanho escolhido do produto. */
   variantId?: string | null;
+  /** Aba da lista; ausente ou de aba excluída = aba padrão. */
+  tabId?: string | null;
   /** Item avulso: comprado pontualmente, não existe nos produtos. */
   temp?: boolean;
   name?: string;
