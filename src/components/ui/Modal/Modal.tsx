@@ -17,7 +17,7 @@ export interface ModalProps {
   size?: "md" | "lg";
 }
 
-/** Janela modal: fecha com Esc, clique fora e botão X. Em telas pequenas vira uma folha inferior. */
+/** Janela modal: fecha com Esc, clique fora e botão X. Sempre ancorada no topo da tela. */
 export function Modal({ open, onClose, title, children, footer, size = "md" }: ModalProps) {
   const titleId = useId();
 
