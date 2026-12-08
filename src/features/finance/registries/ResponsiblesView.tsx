@@ -7,7 +7,7 @@ import { Badge, IconButton } from "@/components/ui";
 import { getDb } from "@/lib/firebase";
 import { useFinance } from "../data/FinanceDataProvider";
 import type { Responsible, ShareMode } from "../lib/types";
-import { byName } from "../lib/format";
+import { brl, byName } from "../lib/format";
 import { SHARE_MODES, sharePath } from "../lib/share";
 import { Field, FieldGroup, Person, Segmented, ui } from "../components/kit";
 import { RegistryForm, RegistryView } from "./RegistryView";
@@ -127,6 +127,12 @@ export function ResponsiblesView() {
             {r.email || "Sem e-mail"}
             <br />
             ID: {r.id}
+            {r.lastChargeEmail && (
+              <>
+                <br />
+                Última cobrança: {brl(r.lastChargeEmail.total)} em {new Date(r.lastChargeEmail.at).toLocaleDateString("pt-BR")}
+              </>
+            )}
           </>
         ),
         badge: (

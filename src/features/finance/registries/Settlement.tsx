@@ -1,7 +1,7 @@
 "use client";
 
 import { useMemo, useState } from "react";
-import { HandCoins, Receipt, Undo2 } from "lucide-react";
+import { HandCoins, Mail, Receipt, Undo2 } from "lucide-react";
 import { cn } from "@/lib/utils/cn";
 import { Alert, Badge, Button, Card, EmptyState, IconButton } from "@/components/ui";
 import { useFinance } from "../data/FinanceDataProvider";
@@ -10,6 +10,7 @@ import { hasSplits, monthOf, todayStr } from "../lib/finance";
 import { brl, byName, dateBR, dateShort, monthLabel } from "../lib/format";
 import { IconBadge } from "../components/icons";
 import { MonthPicker, Person, Segmented, ui } from "../components/kit";
+import { ChargeEmailModal } from "../components/ChargeEmailModal";
 import styles from "./Settlement.module.scss";
 
 /** Parte de um responsável em uma ocorrência dividida. */
@@ -35,6 +36,7 @@ export function Settlement() {
   const [picked, setPicked] = useState<Set<string>>(new Set());
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
+  const [charging, setCharging] = useState(false);
 
   const items = useMemo<Item[]>(() => {
     const out: Item[] = [];
@@ -73,6 +75,7 @@ export function Settlement() {
   const shown = items.filter((i) => !who || i.responsibleId === who);
   const pendingShown = shown.filter((i) => !i.isPaid);
   const pickedItems = pendingShown.filter((i) => picked.has(keyOf(i)));
+  const whoResp = who ? d.responsibles.find((r) => r.id === who) : undefined;
 
   const choosePerson = (id: string) => {
     setWho(id);
@@ -178,6 +181,17 @@ export function Settlement() {
           <h2 className={styles.listTitle}>Pendências e recebimentos</h2>
           {pendingShown.length > 0 && (
             <span className={styles.listActions}>
+              {whoResp && (
+                <Button
+                  size="sm"
+                  variant="secondary"
+                  icon={Mail}
+                  onClick={() => setCharging(true)}
+                  title={whoResp.email ? `Enviar cobrança para ${whoResp.email}` : "Cadastre o e-mail na aba Pessoas"}
+                >
+                  Enviar cobrança
+                </Button>
+              )}
               {pickedItems.length > 0 && (
                 <Button size="sm" icon={HandCoins} disabled={busy} onClick={() => mark(pickedItems, true)}>
                   Receber selecionados ({pickedItems.length})
@@ -238,6 +252,15 @@ export function Settlement() {
         )}
       </Card>
 
+      {whoResp && (
+        <ChargeEmailModal
+          open={charging}
+          onClose={() => setCharging(false)}
+          responsible={whoResp}
+          months={scope === "month" ? [ym] : null}
+          pending={sum(pendingShown)}
+        />
+      )}
     </div>
   );
 }

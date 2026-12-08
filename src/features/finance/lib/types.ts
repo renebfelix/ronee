@@ -60,6 +60,16 @@ export interface Responsible {
   shareMode?: ShareMode;
   /** Id (aleatório) do documento em `shares/` — é o que vai no link. */
   shareId?: string;
+  /** Último e-mail de cobrança enviado (gravado pela rota `/api/cobranca`). */
+  lastChargeEmail?: ChargeEmailLog;
+}
+
+export interface ChargeEmailLog {
+  at: number;
+  to: string;
+  total: number;
+  months: string[];
+  id?: string;
 }
 
 /** Item da página pública: só o necessário para o responsável, sem dados do dono. */

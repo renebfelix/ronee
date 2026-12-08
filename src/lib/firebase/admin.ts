@@ -1,5 +1,6 @@
 // Usado só no servidor (rotas de API). Não exporte este arquivo pelo index de src/lib/firebase.
 import { cert, getApp, getApps, initializeApp, type App, type ServiceAccount } from "firebase-admin/app";
+import { getAuth } from "firebase-admin/auth";
 import { getFirestore } from "firebase-admin/firestore";
 import { getMessaging } from "firebase-admin/messaging";
 
@@ -38,6 +39,10 @@ function adminApp(): App {
 
 export function adminDb() {
   return getFirestore(adminApp());
+}
+
+export function adminAuth() {
+  return getAuth(adminApp());
 }
 
 export function adminMessaging() {

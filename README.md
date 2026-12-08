@@ -89,6 +89,23 @@ no primeiro acesso), prioridade, prazo, busca, filtros e ordenação.
   rodar **a cada 5 minutos**: o workflow `.github/workflows/calendar-reminders.yml` usa a variável
   `RONEE_CALENDAR_REMINDERS_URL` (ex.: `https://SEU-DOMINIO/api/cron/agenda`).
 
+## Finanças — e-mails de cobrança (Resend)
+
+Em **Finanças → Responsáveis → Acerto de contas**, escolha uma pessoa e clique em **Enviar cobrança**:
+ela recebe por e-mail as pendências do mês selecionado (ou de todos os meses, no modo "Geral"), com
+uma mensagem opcional (ex.: chave Pix) e, se o link não for privado, o botão para a fatura online.
+
+- `POST /api/cobranca` exige o ID token do Firebase (`Authorization: Bearer …`). Destinatário e valores
+  vêm do servidor (cadastro do responsável e espelho `shares/`), nunca do navegador. As respostas vão
+  para o e-mail do dono (`replyTo`). O último envio fica em `responsibles/{id}.lastChargeEmail`, e há
+  um intervalo mínimo de 1 minuto entre cobranças para a mesma pessoa.
+- Configuração (só no servidor):
+  1. Crie a chave em [resend.com/api-keys](https://resend.com/api-keys) → `RONEE_RESEND_API_KEY`.
+  2. Verifique seu domínio em [resend.com/domains](https://resend.com/domains) e defina o remetente em
+     `RONEE_RESEND_FROM` (ex.: `Ronee <cobranca@seudominio.com.br>`). Para testar sem domínio, use
+     `Ronee <onboarding@resend.dev>` — o Resend só entrega no e-mail da sua própria conta.
+  3. Usa a mesma conta de serviço do push (`RONEE_NEXT_PUBLIC_FIREBASE_SERVICE_ACCOUNT`).
+
 ## Scripts
 
 | Comando         | Descrição                 |
