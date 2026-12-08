@@ -1,6 +1,6 @@
 import { NextResponse } from "next/server";
-import type { DocumentReference } from "firebase-admin/firestore";
-import { adminDb, adminMessaging } from "@/lib/firebase/admin";
+import { adminDb } from "@/lib/firebase/admin";
+import { sendPushToDevice } from "@/lib/firebase/push";
 import { addDays } from "@/features/calendar/lib/dates";
 import { expandAll } from "@/features/calendar/lib/recurrence";
 import { naiveMs, reminderBody, reminderTimes } from "@/features/calendar/lib/reminders";
@@ -8,7 +8,7 @@ import type { CalendarEvent } from "@/features/calendar/lib/types";
 
 // Roda no runtime Node (padrão) e é sempre dinâmica, pois lê o cabeçalho Authorization.
 
-type Device = { ref: DocumentReference; token: string; timeZone?: string };
+type Device = { token: string; timeZone?: string };
 
 const FALLBACK_TIME_ZONE = "America/Sao_Paulo";
 /** Lembretes atrasados até este limite ainda são enviados (o agendador pode atrasar alguns minutos). */
@@ -17,11 +17,6 @@ const LATE_LIMIT_MIN = 30;
 const LOOKAHEAD_DAYS = 8;
 /** Registros de envio mais antigos que isso são apagados. */
 const SENT_RETENTION_MS = 14 * 24 * 60 * 60 * 1000;
-const STALE_TOKEN_ERRORS = [
-  "messaging/registration-token-not-registered",
-  "messaging/invalid-registration-token",
-  "messaging/invalid-argument",
-];
 
 /** Data e hora atuais no fuso do aparelho, como data local "ingênua" em ms. */
 function localNow(timeZone: string | undefined) {
@@ -57,7 +52,6 @@ export async function GET(request: Request) {
   }
 
   const db = adminDb();
-  const messaging = adminMessaging();
   const result = { users: 0, devices: 0, reminders: 0, sent: 0, removed: 0, failed: 0 };
 
   const byUser = new Map<string, Device[]>();
@@ -67,7 +61,7 @@ export async function GET(request: Request) {
     if (s.length !== 6 || s[0] !== "users" || s[2] !== "modules" || s[3] !== "calendar") continue;
     const data = snap.data() as { token?: string; timeZone?: string };
     if (!data.token) continue;
-    byUser.set(s[1], [...(byUser.get(s[1]) ?? []), { ref: snap.ref, token: data.token, timeZone: data.timeZone }]);
+    byUser.set(s[1], [...(byUser.get(s[1]) ?? []), { token: data.token, timeZone: data.timeZone }]);
     result.devices++;
   }
 
@@ -100,27 +94,16 @@ export async function GET(request: Request) {
 
         await Promise.all(
           devices.map(async (device) => {
-            try {
-              await messaging.send({
-                token: device.token,
-                data: {
-                  title: o.event.title,
-                  body: reminderBody(o, offset),
-                  url: `/agenda/calendario?dia=${o.startDate}`,
-                  tag: `ronee-agenda-${key}`,
-                },
-                webpush: { headers: { Urgency: "high", TTL: String(LATE_LIMIT_MIN * 60) } },
-              });
-              result.sent++;
-            } catch (error) {
-              const code = (error as { code?: string }).code ?? "";
-              if (STALE_TOKEN_ERRORS.includes(code)) {
-                await device.ref.delete();
-                result.removed++;
-              } else {
-                result.failed++;
-              }
-            }
+            const sent = await sendPushToDevice(uid, device.token, {
+              title: o.event.title,
+              body: reminderBody(o, offset),
+              url: `/agenda/calendario?dia=${o.startDate}`,
+              tag: `ronee-agenda-${key}`,
+              ttlSeconds: LATE_LIMIT_MIN * 60,
+            });
+            if (sent === "sent") result.sent++;
+            else if (sent === "stale") result.removed++;
+            else result.failed++;
           }),
         );
       }

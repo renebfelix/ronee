@@ -1,5 +1,6 @@
 import { NextResponse } from "next/server";
-import { adminDb, adminMessaging } from "@/lib/firebase/admin";
+import { adminDb } from "@/lib/firebase/admin";
+import { sendPushToDevice } from "@/lib/firebase/push";
 
 // Roda no runtime Node (padrão) e é sempre dinâmica, pois lê o cabeçalho Authorization.
 
@@ -7,13 +8,6 @@ type Device = { token: string; hour: number; timeZone?: string; lastSentDate?: s
 type PendingTask = { title: string; dueDate: string };
 
 const FALLBACK_TIME_ZONE = "America/Sao_Paulo";
-// Tokens que o FCM não aceita mais: o aparelho desinstalou o app ou revogou a permissão.
-const STALE_TOKEN_ERRORS = [
-  "messaging/registration-token-not-registered",
-  "messaging/invalid-registration-token",
-  "messaging/invalid-argument",
-];
-
 /** Data (AAAA-MM-DD) e hora atuais no fuso do aparelho. */
 function localNow(timeZone: string | undefined) {
   const options: Intl.DateTimeFormatOptions = { year: "numeric", month: "2-digit", day: "2-digit", hour: "2-digit", hourCycle: "h23" };
@@ -57,7 +51,6 @@ export async function GET(request: Request) {
   }
 
   const db = adminDb();
-  const messaging = adminMessaging();
   const pendingByUser = new Map<string, Promise<PendingTask[]>>();
   const result = { checked: 0, sent: 0, removed: 0, failed: 0 };
 
@@ -96,23 +89,16 @@ export async function GET(request: Request) {
 
       const due = (await pendingTasks(uid)).filter((t) => t.dueDate <= now.date);
       if (due.length) {
-        try {
-          await messaging.send({
-            token: device.token,
-            data: { ...buildMessage(due, now.date), url: "/tarefas/lista", tag: `ronee-tasks-${now.date}` },
-            webpush: { headers: { Urgency: "high", TTL: String(12 * 60 * 60) } },
-          });
-          result.sent++;
-        } catch (error) {
-          const code = (error as { code?: string }).code ?? "";
-          if (STALE_TOKEN_ERRORS.includes(code)) {
-            await snap.ref.delete();
-            result.removed++;
-          } else {
-            result.failed++;
-          }
-          return;
-        }
+        const sent = await sendPushToDevice(uid, device.token, {
+          ...buildMessage(due, now.date),
+          url: "/tarefas/lista",
+          tag: `ronee-tasks-${now.date}`,
+          ttlSeconds: 12 * 60 * 60,
+        });
+        if (sent === "stale") result.removed++;
+        if (sent === "failed") result.failed++;
+        if (sent !== "sent") return;
+        result.sent++;
       }
       // Marca o dia como resolvido mesmo sem tarefas, para não consultar de novo até amanhã.
       await snap.ref.update({ lastSentDate: now.date });

@@ -4,7 +4,7 @@ import { useEffect, useState } from "react";
 import { Bell, BellOff, Send } from "lucide-react";
 import { Alert, Button, Modal, Spinner } from "@/components/ui";
 import { ui } from "@/features/finance/components/kit";
-import { isPushSupported, showTestNotification } from "@/features/tasks/lib/notifications";
+import { isPushSupported, showLocalNotification } from "@/lib/push/client";
 import { cn } from "@/lib/utils/cn";
 import { disableCalendarPush, enableCalendarPush, type CalendarPush } from "../lib/notifications";
 import styles from "./Calendar.module.scss";
@@ -49,7 +49,7 @@ export function CalendarNotifications({ uid, settings, onChange, onClose }: Prop
       onChange(null);
     }, "Não foi possível desativar as notificações.");
   const test = () =>
-    void showTestNotification("Ronee — Agenda", "Tudo certo! Os lembretes dos seus eventos vão chegar aqui.");
+    void showLocalNotification("Ronee — Agenda", "Tudo certo! Os lembretes dos seus eventos vão chegar aqui.");
 
   const active = Boolean(settings) && permission === "granted";
   const ready = supported && permission !== "denied";

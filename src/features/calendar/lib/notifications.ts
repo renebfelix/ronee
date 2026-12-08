@@ -1,5 +1,5 @@
 import { deleteDoc, doc, setDoc } from "firebase/firestore";
-import { requestPushToken } from "@/features/tasks/lib/notifications";
+import { registerDevice } from "@/lib/push/client";
 import { getDb } from "@/lib/firebase";
 
 /**
@@ -32,7 +32,7 @@ function deviceDoc(uid: string, token: string) {
 }
 
 export async function enableCalendarPush(uid: string): Promise<CalendarPush> {
-  const token = await requestPushToken();
+  const token = await registerDevice(uid);
   const previous = loadCalendarPush();
   // O token pode mudar (renovação do FCM): tira o aparelho antigo para não duplicar avisos.
   if (previous && previous.token !== token) await deleteDoc(deviceDoc(uid, previous.token)).catch(() => {});

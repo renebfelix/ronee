@@ -1,24 +1,19 @@
 import { deleteDoc, doc, setDoc } from "firebase/firestore";
-import { getMessaging, getToken, isSupported } from "firebase/messaging";
-import { getDb, getFirebaseApp } from "@/lib/firebase";
+import { getDb } from "@/lib/firebase";
+import { registerDevice, showLocalNotification } from "@/lib/push/client";
+
+export { isPushSupported } from "@/lib/push/client";
 
 /**
- * Cada aparelho com push ativo vira um documento em `users/{uid}/modules/tasks/devices/{token}`;
+ * Cada aparelho com o resumo diário ativo vira um documento em `users/{uid}/modules/tasks/devices/{token}`
+ * (o token é o mesmo do registro central em `users/{uid}/devices`, ver src/lib/push/client.ts);
  * a rota /api/cron/tarefas lê esses documentos e envia o resumo do dia no horário escolhido.
  */
 export type PushSettings = { token: string; hour: number };
 
 const STORAGE_KEY = "ronee:tasks:push";
-const vapidKey = process.env.RONEE_NEXT_PUBLIC_FIREBASE_VAPID_KEY;
 
 export const DEFAULT_HOUR = 8;
-
-export async function isPushSupported() {
-  if (typeof window === "undefined" || !("Notification" in window) || !("serviceWorker" in navigator)) {
-    return false;
-  }
-  return Boolean(vapidKey) && (await isSupported().catch(() => false));
-}
 
 export function loadPushSettings(): PushSettings | null {
   try {
@@ -40,31 +35,8 @@ function deviceDoc(uid: string, token: string) {
   return doc(getDb(), "users", uid, "modules", "tasks", "devices", token);
 }
 
-/**
- * Em produção o ServiceWorkerRegister já registrou o worker; em dev ele é registrado aqui,
- * com "?dev" para só cuidar das notificações (sem cache).
- */
-async function registration() {
-  const url = process.env.NODE_ENV === "production" ? "/sw.js" : "/sw.js?dev";
-  if (!(await navigator.serviceWorker.getRegistration("/"))) {
-    await navigator.serviceWorker.register(url, { scope: "/" });
-  }
-  return navigator.serviceWorker.ready;
-}
-
-/** Pede permissão e devolve o token FCM deste aparelho (o mesmo para Tarefas e Agenda). */
-export async function requestPushToken() {
-  const permission = await Notification.requestPermission();
-  if (permission !== "granted") throw new Error("permission-denied");
-
-  return getToken(getMessaging(getFirebaseApp()), {
-    vapidKey,
-    serviceWorkerRegistration: await registration(),
-  });
-}
-
 export async function enablePush(uid: string, hour: number): Promise<PushSettings> {
-  const token = await requestPushToken();
+  const token = await registerDevice(uid);
   await setDoc(
     deviceDoc(uid, token),
     {
@@ -81,8 +53,8 @@ export async function enablePush(uid: string, hour: number): Promise<PushSetting
 }
 
 /**
- * Só apaga o aparelho deste módulo. O token FCM não é revogado porque a Agenda usa o mesmo
- * token para os lembretes de eventos.
+ * Só apaga o aparelho deste módulo. O token FCM e o registro central continuam, porque a Agenda
+ * e Configurações → Notificações usam o mesmo token.
  */
 export async function disablePush(uid: string, settings: PushSettings) {
   savePushSettings(null);
@@ -90,14 +62,9 @@ export async function disablePush(uid: string, settings: PushSettings) {
 }
 
 /** Mostra uma notificação local para conferir se o aparelho está exibindo os avisos. */
-export async function showTestNotification(
+export function showTestNotification(
   title = "Ronee — Tarefas",
   body = "Tudo certo! Você vai receber o resumo das suas tarefas aqui.",
 ) {
-  const reg = await registration();
-  await reg.showNotification(title, {
-    body,
-    icon: "/icons/icon-192.png",
-    badge: "/icons/icon-192.png",
-  });
+  return showLocalNotification(title, body);
 }

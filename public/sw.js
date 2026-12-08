@@ -1,4 +1,4 @@
-/* Service worker do Ronee — habilita instalação (PWA/TWA), modo offline básico e o push do resumo de Tarefas. */
+/* Service worker do Ronee — habilita instalação (PWA/TWA), modo offline básico e as notificações push (Firebase Cloud Messaging). */
 
 // Altere a versão para invalidar os caches antigos em um novo deploy.
 const VERSION = "v1";
@@ -91,7 +91,8 @@ self.addEventListener("fetch", (event) => {
   }
 });
 
-// Resumo diário de Tarefas enviado por /api/cron/tarefas via Firebase Cloud Messaging (mensagens só com "data").
+// Push do Firebase Cloud Messaging (mensagens só com "data": title, body, url, tag), enviado pelo servidor
+// via src/lib/firebase/push.ts — resumo de Tarefas, lembretes da Agenda, teste de Configurações etc.
 self.addEventListener("push", (event) => {
   let payload = {};
   try {
@@ -104,8 +105,8 @@ self.addEventListener("push", (event) => {
       body: data.body || "",
       icon: "/icons/icon-192.png",
       badge: "/icons/icon-192.png",
-      tag: data.tag || "ronee-tasks",
-      data: { url: data.url || "/tarefas/lista" },
+      tag: data.tag || "ronee",
+      data: { url: data.url || "/dashboard" },
     }),
   );
 });

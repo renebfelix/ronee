@@ -2,6 +2,7 @@ import {
   Apple,
   ArrowLeftRight,
   Bell,
+  BellRing,
   BookOpenText,
   Boxes,
   ChartLine,
@@ -181,6 +182,7 @@ const MODULES: NavItem[] = [
     children: [
       { id: "settings-account", label: "Conta", href: "/configuracoes/conta", icon: UserCog },
       { id: "settings-menu", label: "Menu", href: "/configuracoes/menu", icon: PanelLeft },
+      { id: "settings-notifications", label: "Notificações", href: "/configuracoes/notificacoes", icon: BellRing },
     ],
   },
 ];

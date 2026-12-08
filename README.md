@@ -69,12 +69,9 @@ no primeiro acesso), prioridade, prazo, busca, filtros e ordenação.
 - **Resumo diário por push**: no botão "Resumo diário", cada aparelho ativa um aviso com as tarefas
   de hoje e atrasadas, no horário escolhido. O token fica em `.../tasks/devices/{token}` e a rota
   `GET /api/cron/tarefas` (chamada de hora em hora) envia o resumo uma vez por dia. Para configurar:
-  1. **Cloud Messaging → Certificados push da Web** → gere o par e coloque a chave pública em
-     `RONEE_NEXT_PUBLIC_FIREBASE_VAPID_KEY`.
-  2. **Contas de serviço → Gerar nova chave privada** → JSON (em uma linha ou base64) em
-     `RONEE_NEXT_PUBLIC_FIREBASE_SERVICE_ACCOUNT`, só no servidor.
-  3. Defina `RONEE_NEXT_PUBLIC_CRON_SECRET` com um valor aleatório.
-  4. Agende a chamada: o workflow `.github/workflows/tasks-reminders.yml` usa a variável
+  1. Configure o push do Firebase (veja [Notificações push](#notificações-push-firebase-cloud-messaging)).
+  2. Defina `RONEE_NEXT_PUBLIC_CRON_SECRET` com um valor aleatório.
+  3. Agende a chamada: o workflow `.github/workflows/tasks-reminders.yml` usa a variável
      `RONEE_TASKS_REMINDERS_URL` e o segredo `RONEE_NEXT_PUBLIC_CRON_SECRET` do GitHub Actions. Qualquer
      agendador serve: `curl -H "Authorization: Bearer $RONEE_NEXT_PUBLIC_CRON_SECRET" https://SEU-DOMINIO/api/cron/tarefas`.
 
@@ -138,6 +135,31 @@ Domínio de produção: **https://ronee.com.br** (`APP.url` em `src/config/app.t
   **Pendente**: trocar o valor `PENDENTE:…` pela impressão digital SHA-256 da chave de assinatura
   (`keytool -list -v -keystore twa/android.keystore -alias android` ou Play Console → Integridade do app →
   Assinatura de apps). Sem ela o app abre com barra de endereço.
+
+## Notificações push (Firebase Cloud Messaging)
+
+- **Configuração no Firebase** (uma vez):
+  1. Console → Configurações do projeto → **Cloud Messaging → Certificados push da Web** → gere o par de
+     chaves e coloque a chave pública em `RONEE_NEXT_PUBLIC_FIREBASE_VAPID_KEY`.
+  2. **Contas de serviço → Gerar nova chave privada** → JSON (em uma linha ou base64) em
+     `RONEE_NEXT_PUBLIC_FIREBASE_SERVICE_ACCOUNT`, só no servidor (Vercel → Environment Variables).
+  3. A API "Firebase Cloud Messaging API (V1)" precisa estar ativa no Google Cloud do projeto (já vem ativa
+     em projetos novos).
+- **Aparelhos**: ativar o push em **Configurações → Notificações** (ou em Tarefas/Agenda) grava o token em
+  `users/{uid}/devices/{token}` (nome do aparelho, fuso, datas). Os módulos guardam as próprias preferências
+  com o mesmo token em `users/{uid}/modules/<módulo>/devices/{token}`. Se o FCM renovar o token, os documentos
+  são movidos para o novo (`src/lib/push/client.ts`).
+- **Teste de ponta a ponta**: "Enviar teste" em Configurações → Notificações chama `POST /api/push/teste`
+  (ID token do Firebase no `Authorization`), que envia um push real pelo FCM para os aparelhos do usuário.
+- **Enviar de uma rota/servidor**: `src/lib/firebase/push.ts`
+  - `sendPushToUser(uid, { title, body, url?, tag?, ttlSeconds? })` — todos os aparelhos do usuário;
+  - `sendPushToDevice(uid, token, mensagem)` — um aparelho (usado pelos crons de Tarefas e Agenda).
+
+  Tokens que o FCM recusa são apagados automaticamente de todos os lugares. As mensagens vão só com
+  `data`; quem exibe a notificação é o `public/sw.js` (com o app aberto ou fechado), e tocar nela abre `url`.
+- **Android (TWA)**: `enableNotifications` em `twa/twa-manifest.json` delega as notificações do site ao app,
+  que pede a permissão do Android 13+ na primeira vez.
+- **iPhone**: push na web só funciona com o Ronee adicionado à tela de início (iOS 16.4+).
 
 ## Alimentação
 
