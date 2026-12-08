@@ -118,17 +118,26 @@ uma mensagem opcional (ex.: chave Pix) e, se o link não for privado, o botão p
 
 ## PWA e app Android (TWA)
 
-- **Manifest**: `src/app/manifest.ts` → `/manifest.webmanifest` (nome, cores, ícones, atalhos).
-- **Identidade** (nome, cores): `src/config/app.ts`.
+Domínio de produção: **https://ronee.com.br** (`APP.url` em `src/config/app.ts`, usado como
+`metadataBase`). Pacote Android: **`com.ronee.app`** (`APP.androidPackage`).
+
+- **Manifest**: `src/app/manifest.ts` → `/manifest.webmanifest` (nome, cores, ícones, atalhos e
+  `related_applications` apontando para o app na Play Store). `id`, `scope` e `start_url` são relativos
+  e resolvem para `https://ronee.com.br/` em produção.
+- **Identidade** (domínio, pacote, nome, cores): `src/config/app.ts`.
 - **Ícones e favicon**: edite `assets/brand/icon.svg` (padrão) e `assets/brand/icon-maskable.svg`
   (Android, com margem de segurança) e rode `npm run icons`. São gerados `src/app/favicon.ico`,
   `src/app/icon.svg`, `src/app/apple-icon.png` e `public/icons/*.png`.
 - **Service worker**: `public/sw.js`, registrado só em produção (`npm run build && npm run start`).
   Guarda os arquivos estáticos e as páginas visitadas; sem internet mostra `public/offline.html`.
   Mude `VERSION` no arquivo para descartar caches antigos.
-- **TWA (Play Store)**: veja [twa/README.md](twa/README.md). O arquivo
-  `public/.well-known/assetlinks.json` precisa receber o nome do pacote e a impressão digital SHA-256
-  da chave de assinatura.
+  Escopo `/` (cabeçalho `Service-Worker-Allowed` em `next.config.ts`) e só trata requisições da própria origem.
+- **TWA (Play Store)**: configuração do Bubblewrap em `twa/twa-manifest.json` (`host` `ronee.com.br`,
+  `startUrl` `/dashboard?source=twa`); passo a passo em [twa/README.md](twa/README.md).
+- **Digital Asset Links**: `public/.well-known/assetlinks.json` → `https://ronee.com.br/.well-known/assetlinks.json`.
+  **Pendente**: trocar o valor `PENDENTE:…` pela impressão digital SHA-256 da chave de assinatura
+  (`keytool -list -v -keystore twa/android.keystore -alias android` ou Play Console → Integridade do app →
+  Assinatura de apps). Sem ela o app abre com barra de endereço.
 
 ## Alimentação
 

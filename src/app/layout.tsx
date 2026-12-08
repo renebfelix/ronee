@@ -11,6 +11,7 @@ const inter = Inter({ subsets: ["latin"], variable: "--font-sans", display: "swa
 // Favicon (favicon.ico, icon.svg), apple-icon.png e manifest.webmanifest
 // são detectados automaticamente pelo Next a partir de src/app.
 export const metadata: Metadata = {
+  metadataBase: new URL(APP.url),
   title: { default: APP.shortName, template: `%s · ${APP.shortName}` },
   description: APP.description,
   applicationName: APP.shortName,

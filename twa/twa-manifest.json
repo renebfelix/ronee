@@ -1,0 +1,49 @@
+{
+  "packageId": "com.ronee.app",
+  "host": "ronee.com.br",
+  "name": "Ronee — Gerenciamento de vida",
+  "launcherName": "Ronee",
+  "display": "standalone",
+  "orientation": "default",
+  "themeColor": "#5b5bf0",
+  "themeColorDark": "#0e1020",
+  "navigationColor": "#f5f6fb",
+  "navigationColorDark": "#0e1020",
+  "navigationDividerColor": "#f5f6fb",
+  "navigationDividerColorDark": "#0e1020",
+  "backgroundColor": "#f5f6fb",
+  "enableNotifications": true,
+  "startUrl": "/dashboard?source=twa",
+  "iconUrl": "https://ronee.com.br/icons/icon-512.png",
+  "maskableIconUrl": "https://ronee.com.br/icons/icon-maskable-512.png",
+  "splashScreenFadeOutDuration": 300,
+  "signingKey": {
+    "path": "./android.keystore",
+    "alias": "android"
+  },
+  "appVersionName": "1.0.0",
+  "appVersionCode": 1,
+  "shortcuts": [
+    {
+      "name": "Dashboard",
+      "shortName": "Dashboard",
+      "url": "https://ronee.com.br/dashboard?source=shortcut",
+      "chosenIconUrl": "https://ronee.com.br/icons/icon-192.png"
+    }
+  ],
+  "generatorApp": "bubblewrap-cli",
+  "webManifestUrl": "https://ronee.com.br/manifest.webmanifest",
+  "fallbackType": "customtabs",
+  "features": {},
+  "alphaDependencies": {
+    "enabled": false
+  },
+  "enableSiteSettingsShortcut": true,
+  "isChromeOSOnly": false,
+  "isMetaQuest": false,
+  "fullScopeUrl": "https://ronee.com.br/",
+  "minSdkVersion": 21,
+  "fingerprints": [],
+  "additionalTrustedOrigins": [],
+  "retainedBundles": []
+}
