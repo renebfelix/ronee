@@ -122,7 +122,13 @@ export function ResponsiblesView() {
         id: r.id,
         name: r.name,
         visual: <Person name={r.name} url={r.avatarUrl} size="md" />,
-        meta: r.email || "Sem e-mail",
+        meta: (
+          <>
+            {r.email || "Sem e-mail"}
+            <br />
+            ID: {r.id}
+          </>
+        ),
         badge: (
           <Badge tone={MODE_TONE[r.shareMode ?? "PRIVATE"]}>{SHARE_MODES.find((m) => m.value === (r.shareMode ?? "PRIVATE"))?.label}</Badge>
         ),
